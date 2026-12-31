@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 // descreve cada figurinha com o gemini: texto escrito, quem aparece e dezenas de palavras
 // que alguem digitaria pra achar ela. roda em segundo plano, uma por vez, ate acabar
 object IA {
-    private val MODELOS = listOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash")
+    private val MODELOS = listOf("gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash")
 
     private const val PEDIDO = """Você descreve figurinhas (stickers) de WhatsApp para um buscador. Olhe a imagem e responda só o JSON pedido, em português do Brasil, tudo em minúsculas.
 - texto: exatamente o que está escrito na figurinha, ou vazio.
