@@ -74,6 +74,7 @@ object Sync {
 
     class Trabalho(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+            if (inputData.getBoolean("fundo", false)) { testarFundo(); delay(45_000); fechar(); return@withContext Result.success() }
             val numero = inputData.getString("conectar")
             if (web != null || (numero == null && !Prefs.conectado(a))) return@withContext Result.success()
             manual = inputData.getBoolean("manual", false)
@@ -320,7 +321,12 @@ object Sync {
     }
 
     // so nos testes: ve se a tela virtual desenha e conta o tempo com o app fechado e a tela apagada
-    fun testarFundo() {
+    fun pedirTeste() {
+        val dados = Data.Builder().putBoolean("fundo", true).build()
+        WorkManager.getInstance(a).enqueue(OneTimeWorkRequestBuilder<Trabalho>().setInputData(dados).build())
+    }
+
+    private fun testarFundo() {
         abrir("about:blank")
         principal.postDelayed({
             web?.evaluateJavascript("""(function(){ var q = 0, t = 0, v = 0;
@@ -328,7 +334,6 @@ object Sync {
   new IntersectionObserver(function(e){ v += e.length; }).observe(document.body);
   var n = 0; setInterval(function(){ n++; FigAndroid.log('fundo ' + n * 5 + 's quadros=' + q + ' relogio=' + t + ' visto=' + v + ' ' + document.visibilityState); q = 0; t = 0; }, 5000); })()""", null)
         }, 1500)
-        principal.postDelayed({ fechar() }, 45_000)
     }
 
     fun cancelar() {

@@ -7,7 +7,7 @@ mkdir -p telas
 versao() { adb shell dumpsys package $P | grep -m1 versionCode | sed 's/.*versionCode=\([0-9]*\).*/\1/'; }
 vivo() { sleep 5; adb shell pidof $P; }
 
-trap 'adb shell run-as $P cat files/diag.log' EXIT
+trap 'adb shell run-as $P cat files/diag.log; adb logcat -d -b events | grep -a "am_kill.*$P"' EXIT
 
 adb root; adb wait-for-device; sleep 3
 adb install antiga.apk
@@ -36,11 +36,17 @@ adb exec-out screencap -p > telas/00_atualizado.png
 adb shell pidof $P
 
 # o whatsapp web roda numa tela virtual: ela tem que continuar viva com o app fechado
-adb shell am start -S -W -n $A --ez demo_fundo true; sleep 9
-adb shell input keyevent HOME; sleep 14
-adb shell input keyevent SLEEP; sleep 18
-adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard
-adb shell run-as $P cat files/diag.log | grep fundo | tee telas/fundo.txt
+fundo() {
+  adb logcat -b events -c
+  adb shell am start -S -W -n $A --ez demo_fundo true; sleep 9
+  adb shell input keyevent HOME; sleep 14
+  adb shell input keyevent SLEEP; sleep 18
+  adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard
+  adb shell run-as $P cat files/diag.log | grep fundo | tee telas/fundo.txt
+}
+fundo
+# no emulador recem-ligado o play services reinicia sozinho e leva junto quem acabou de abrir um webview
+if adb logcat -d -b events | grep -a "am_kill.*$P,.*depends on provider"; then adb shell pm clear $P; fundo; fi
 [ "$(grep -c 'visible' telas/fundo.txt)" -gt 4 ]
 trap - EXIT
 adb uninstall $P

@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("demo_importar")?.let { Backup.ler(this, File(filesDir, it).inputStream()) }
         intent.getStringExtra("demo_recentes")?.replace('_', ' ')?.split(",")?.reversed()?.forEach { Prefs.guardarBusca(this, it) }
         intent.getStringExtra("demo_usadas")?.split(",")?.forEach { Prefs.registrarUso(this, it) }
-        if (intent.getBooleanExtra("demo_fundo", false)) Sync.testarFundo()
+        if (intent.getBooleanExtra("demo_fundo", false)) Sync.pedirTeste()
         intent.getStringExtra("demo_tela")?.let { t -> tela.value = Tela.valueOf(t) }
         demoPasso = intent.getIntExtra("demo_passo", 0)
         demoBusca = intent.getStringExtra("demo_q")?.replace('_', ' ') ?: ""
