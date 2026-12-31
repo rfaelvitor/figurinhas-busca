@@ -54,7 +54,7 @@ fun Comecar(a: MainActivity) {
                         Spacer(Modifier.height(24.dp))
                         if (temFigs) Feito("${a.total.intValue} figurinhas prontas") else {
                             Passo(1, "Digite seu número de WhatsApp")
-                            Passo(2, "Copie o código que o app mostrar")
+                            Passo(2, "O app mostra um código de 8 letras")
                             Passo(3, "Digite o código no WhatsApp")
                         }
                     }
@@ -62,8 +62,8 @@ fun Comecar(a: MainActivity) {
                         Titulo("Coloque a busca no WhatsApp", "São dois pacotes de figurinhas. É por eles que o app manda o que você achou.")
                         Spacer(Modifier.height(24.dp))
                         if (a.pacotesOk.value) Feito("Pacotes no WhatsApp") else {
-                            Passo(1, "O WhatsApp abre uma janela: toque em Adicionar")
-                            Passo(2, "Abre outra igual: toque em Adicionar de novo")
+                            Passo(1, "O WhatsApp abre uma janela: toque em ${wa("Adicionar", "Add")}")
+                            Passo(2, "Abre outra igual: toque em ${wa("Adicionar", "Add")} de novo")
                         }
                     }
                     else -> {
@@ -143,9 +143,11 @@ private fun Ola() {
 @Composable
 fun Automatico(a: MainActivity) {
     Linha(Icons.Default.TouchApp, "Confirmar no WhatsApp", "Toca em Atualizar por você e percebe quando você favorita uma figurinha", a.autoOk.value) { a.abrirAcessibilidade() }
-    if (!a.autoOk.value) Text("Se aparecer \"configuração restrita\", abra as informações do app, toque em ⋮ e em Permitir configurações restritas.",
+    // o android trava essa permissao em app de fora da loja: so explica pra quem tentou e nao conseguiu
+    val travou = a.tentouAuto.value && !a.autoOk.value
+    if (travou) Text("Apareceu \"${wa("configuração restrita", "restricted setting")}\"? Abra as informações do app, toque em ⋮ e em ${wa("Permitir configurações restritas", "Allow restricted settings")}. Depois ligue de novo.",
         Modifier.padding(68.dp, 0.dp, 24.dp, 0.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (!a.autoOk.value) TextButton(onClick = { a.abrirInfoDoApp() }, Modifier.padding(start = 56.dp)) { Text("Abrir informações do app") }
+    if (travou) TextButton(onClick = { a.abrirInfoDoApp() }, Modifier.padding(start = 56.dp)) { Text("Abrir informações do app") }
     Linha(Icons.Default.BatteryChargingFull, "Funcionar em segundo plano", "Favoritas novas entram com o app fechado", a.bateriaOk.value) { a.pedirBateria() }
     if (a.xiaomi) Linha(Icons.Default.RestartAlt, "Início automático", "Sem isso, a Xiaomi pode fechar o app e desligar a confirmação", a.autostartVisto.value, "Abrir") { a.abrirAutostart() }
     Linha(Icons.Default.Notifications, "Avisos", "Só quando precisar de você, como reconectar o WhatsApp", a.avisosOk.value) { a.pedirAvisos() }

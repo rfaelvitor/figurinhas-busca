@@ -125,7 +125,7 @@ fun Busca(a: MainActivity) {
 
 @Composable
 private fun Cabecalho(a: MainActivity) {
-    Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 8.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 8.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Figurinhas", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             AnimatedVisibility(Sync.rodando() && !Sync.manual) { Secao("Buscando favoritas novas…") }

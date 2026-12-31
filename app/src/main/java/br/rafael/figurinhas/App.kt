@@ -56,19 +56,19 @@ private fun Barra(a: MainActivity, modifier: Modifier) {
     var mostrado by remember { mutableStateOf<Recado?>(null) }
     if (r != null) mostrado = r
     LaunchedEffect(r) { if (r != null) { delay(if (r.erro) 9000 else 4000); a.recado.value = null } }
-    AnimatedVisibility(r != null, modifier = modifier.statusBarsPadding().padding(16.dp, 8.dp),
+    AnimatedVisibility(r != null, modifier = modifier.statusBarsPadding().padding(16.dp, 4.dp),
         enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
         val m = mostrado ?: return@AnimatedVisibility
         val cores = MaterialTheme.colorScheme
         val letra = if (m.erro) cores.onErrorContainer else cores.onPrimaryContainer
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (m.erro) cores.errorContainer else cores.primaryContainer)
-                .clickable { a.recado.value = null }.padding(16.dp, 6.dp).heightIn(min = 44.dp),
+                .clickable { a.recado.value = null }.padding(start = 16.dp, end = 8.dp).heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(if (m.erro) Icons.Default.ErrorOutline else Icons.Default.CheckCircle, null, tint = letra)
             Spacer(Modifier.width(12.dp))
-            Text(m.texto, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = letra)
+            Text(m.texto, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, color = letra)
             if (m.acao != null) TextButton(onClick = { a.recado.value = null; m.tocar() }) { Text(m.acao) }
         }
     }

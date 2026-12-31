@@ -42,7 +42,7 @@ class AutoConfirma : AccessibilityService() {
 
     companion object {
         @Volatile var pedidoEm = 0L
-        private val FAVORITOU = Regex("(add|remove|adicionar|remover|tirar).{0,12}favorit", RegexOption.IGNORE_CASE)
+        private val FAVORITOU = Regex("(add|remove|adicionar|remover|tirar).{0,12}favou?rit", RegexOption.IGNORE_CASE)
         private val TEXTOS = listOf("Update", "Atualizar", "Actualizar", "Add", "Adicionar", "Agregar", "Add to WhatsApp", "Adicionar ao WhatsApp")
 
         fun ativo(ctx: Context): Boolean {

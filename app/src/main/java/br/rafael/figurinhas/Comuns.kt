@@ -43,6 +43,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+// nome de um botao de fora do app, no idioma do celular
+fun wa(pt: String, en: String) = if (java.util.Locale.getDefault().language == "pt") pt else en
+
 @Composable
 fun BotaoCheio(texto: String, modifier: Modifier = Modifier, ligado: Boolean = true, carregando: Boolean = false, tocar: () -> Unit) {
     Button(onClick = tocar, enabled = ligado && !carregando, modifier = modifier.fillMaxWidth().height(52.dp), shape = CircleShape) {

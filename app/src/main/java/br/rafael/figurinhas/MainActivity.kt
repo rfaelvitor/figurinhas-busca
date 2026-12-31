@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     // o que faz o app se virar sozinho
     val autoOk = mutableStateOf(false)
     val autoCaiu = mutableStateOf(false)
+    val tentouAuto = mutableStateOf(false)
     val bateriaOk = mutableStateOf(false)
     val avisosOk = mutableStateOf(false)
     val instalarOk = mutableStateOf(false)
@@ -313,6 +314,7 @@ class MainActivity : ComponentActivity() {
     // ---------- o que o android precisa liberar ----------
 
     fun abrirAcessibilidade() {
+        tentouAuto.value = true
         Toast.makeText(this, "Procure \"Figurinhas: confirmar pacote\" e ative", Toast.LENGTH_LONG).show()
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }

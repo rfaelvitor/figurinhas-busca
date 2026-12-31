@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,11 +69,13 @@ fun Conectar(a: MainActivity) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     when (e) {
                         0 -> {
+                            val foco = remember { FocusRequester() }
+                            LaunchedEffect(Unit) { foco.requestFocus() }
                             Titulo("Qual é o seu número?", "O mesmo do seu WhatsApp, com DDD. O app conecta como mais um aparelho e copia só as figurinhas favoritas.")
                             Spacer(Modifier.height(28.dp))
                             OutlinedTextField(
                                 value = numero, onValueChange = { n -> numero = n.filter { it.isDigit() || it in "+ ()-" } }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth(), label = { Text("Número com DDD") }, placeholder = { Text("47 99999-9999") },
+                                modifier = Modifier.fillMaxWidth().focusRequester(foco), label = { Text("Número com DDD") }, placeholder = { Text("47 99999-9999") },
                                 prefix = { if (!numero.startsWith("+")) Text("+55 ") }, shape = RoundedCornerShape(16.dp),
                                 textStyle = LocalTextStyle.current.copy(fontSize = 20.sp),
                                 isError = st == Sync.Estado.Erro,
@@ -97,9 +101,9 @@ fun Conectar(a: MainActivity) {
                             Spacer(Modifier.height(24.dp))
                             Text("O aviso não chegou?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            Passo(1, "No WhatsApp, toque em ⋮ e em Dispositivos conectados")
-                            Passo(2, "Toque em Conectar dispositivo")
-                            Passo(3, "Toque em Conectar com número de telefone e digite o código")
+                            Passo(1, "No WhatsApp, toque em ⋮ e em ${wa("Dispositivos conectados", "Linked devices")}")
+                            Passo(2, "Toque em ${wa("Conectar dispositivo", "Link a device")}")
+                            Passo(3, "Toque em ${wa("Conectar com número de telefone", "Link with phone number instead")} e digite o código")
                         }
                         else -> Column(Modifier.fillMaxWidth().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
@@ -209,7 +213,7 @@ fun EsperaSync(a: MainActivity) {
                     Spacer(Modifier.height(8.dp))
                     Text("Favorite uma figurinha agora", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cores.onPrimaryContainer)
                     Spacer(Modifier.height(4.dp))
-                    Text("No WhatsApp, toque numa figurinha e em Adicionar aos favoritos. O app continua sozinho.", fontSize = 15.sp, lineHeight = 21.sp,
+                    Text("No WhatsApp, toque numa figurinha e em ${wa("Adicionar aos favoritos", "Add to favorites")}. O app continua sozinho.", fontSize = 15.sp, lineHeight = 21.sp,
                         textAlign = TextAlign.Center, color = cores.onPrimaryContainer)
                     Spacer(Modifier.height(16.dp))
                     BotaoCheio("Abrir o WhatsApp") { a.abrirWhatsAppSo() }
