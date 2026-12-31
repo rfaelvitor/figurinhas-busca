@@ -83,7 +83,8 @@ object Sync {
                 withTimeoutOrNull(9 * 60_000L) { while (rodando()) delay(500) }
                 if (rodando()) falhar("Demorou demais. Tente de novo.")
             } finally {
-                if (rodando()) cancelar()
+                // o android interrompeu: ele mesmo tenta de novo depois
+                if (rodando()) parar("interrompida pelo android")
                 fechar()
             }
             if (estado.value == Estado.Erro && numero == null && !manual && runAttemptCount < 3) Result.retry() else Result.success()
@@ -331,12 +332,16 @@ object Sync {
     }
 
     fun cancelar() {
-        fechar()
         WorkManager.getInstance(a).cancelUniqueWork("sincronizar_agora")
+        parar("cancelada")
+    }
+
+    private fun parar(motivo: String) {
+        fechar()
         esperandoFavoritar.value = false
         estado.value = Estado.Parado
         mensagem.value = ""
-        Store.log(a, "sync: cancelada")
+        Store.log(a, "sync: $motivo")
     }
 
     fun desconectar() {
