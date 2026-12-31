@@ -27,13 +27,14 @@ def img(m):
     for p in partes: im.paste(p, (0, y)); y += p.height
     return uri(im.resize((810, y * 3 // 4), Image.LANCZOS), "JPEG", quality=86)
 z = zipfile.ZipFile(demo)
-def fig(m):
-    arq = next(a for a in z.namelist() if a.startswith(f"stickers/{FIGS[m[1]]:03d}_"))
-    return uri(Image.open(io.BytesIO(z.read(arq))).convert("RGBA").resize((284, 284), Image.LANCZOS), "WEBP", quality=82)
+def fig(n, lado):
+    arq = next(a for a in z.namelist() if a.startswith(f"stickers/{n:03d}_"))
+    return uri(Image.open(io.BytesIO(z.read(arq))).convert("RGBA").resize((lado, lado), Image.LANCZOS), "WEBP", quality=82)
 
 s = open("docs/apresentacao.modelo.html", encoding="utf-8").read()
 s = re.sub(r"\{\{img:([\w-]+)\}\}", img, s)
-s = re.sub(r"\{\{fig:([\w-]+)\}\}", fig, s)
+s = re.sub(r"\{\{fig:([\w-]+)\}\}", lambda m: fig(FIGS[m[1]], 284), s)
+s = re.sub(r"\{\{mini:(\d+)\}\}", lambda m: fig(int(m[1]), 176), s)
 s = re.sub(r"\{\{([\w-]+)\}\}", lambda m: TEXTOS[m[1]], s)
 open("docs/apresentacao.html", "w", encoding="utf-8", newline="\n").write(s)
 print(len(s) // 1024, "KB")

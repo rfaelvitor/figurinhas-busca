@@ -34,8 +34,14 @@ code{font-family:var(--m);font-size:.82em;background:color-mix(in srgb,var(--lin
 .frase{font-weight:700;font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:-.03em;line-height:1.08}
 .campo{display:flex;align-items:center;gap:12px;background:#fff;color:var(--tinta);border-radius:999px;padding:13px 22px 13px 18px;font-size:1.15rem;font-weight:500;box-shadow:0 14px 30px rgba(6,60,32,.28);min-width:min(330px,100%)}
 .campo svg{flex:none}
+.campo span{white-space:pre;min-height:1.5em}
 .campo i{width:2px;height:1.25em;background:var(--verde);margin-left:-9px;animation:pisca 1.1s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
+/* a altura e fixa pra pagina nao pular quando troca a busca */
+.achados{display:flex;gap:10px;height:80px;margin-top:-6px}
+.achados img{width:80px;height:80px;filter:drop-shadow(0 6px 8px rgba(6,60,32,.25));animation:pula .38s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--n) * 80ms);transition:opacity .2s,transform .2s}
+.achados.sai img{opacity:0;transform:scale(.7);animation:none}
+@keyframes pula{from{transform:scale(.2) rotate(-14deg);opacity:0}}
 .selos{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .selos li{background:rgba(6,60,32,.24);border-radius:999px;padding:7px 15px;font-weight:600;font-size:.94rem}
 .abrir{display:inline-block;text-decoration:none;font-weight:700;padding:15px 26px;border-radius:999px;background:var(--noite);color:#fff}
@@ -153,7 +159,7 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
   .lb-seta{display:none}
   .lb .cel{height:min(80vh,calc((100vw - 40px) * 20 / 9))}
 }
-@media (prefers-reduced-motion:reduce){.solta.a,.lb .cel,.campo i{animation:none}.rolo .cel{transition:none}}
+@media (prefers-reduced-motion:reduce){.solta.a,.lb .cel,.campo i,.achados img{animation:none}.rolo .cel{transition:none}}
 :focus-visible{outline:3px solid var(--verde-vivo);outline-offset:3px}
 </style>
 </head>
@@ -164,7 +170,8 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
     <div class="texto">
       <span class="mono">App Android pro seu WhatsApp</span>
       <h1 class="grito">Figurinhas.</h1>
-      <div class="campo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1DAA61" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>gato<i></i></div>
+      <div class="campo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1DAA61" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span id="digita">gato</span><i></i></div>
+      <div class="achados" id="achados" aria-hidden="true"></div>
       <p class="frase">Digitou, achou, mandou.</p>
       <ul class="selos"><li>Grátis</li><li>Sem cadastro</li><li>Busca sem internet</li></ul>
       <a class="abrir" href="https://github.com/rfaelvitor/figurinhas-busca/releases/latest">Baixar o app →</a>
@@ -297,6 +304,38 @@ const papos = [
 document.getElementById('papos').innerHTML = papos.map(([quem, cor, msg, busca, fig, alt]) =>
   `<div class="papo"><div class="veio" style="--quem:${cor}"><small>${quem}</small>${msg}</div>
   <div class="foi"><span class="busca"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>${busca}</span><img src="${fig}" alt="${alt}"><span class="visto" aria-label="lida">✓✓</span></div></div>`).join('');
+
+// a busca do topo digita sozinha. cada figurinha de exemplo tem mesmo a palavra buscada
+const buscas = [
+  ['gato', ['{{mini:7}}', '{{mini:1}}', '{{mini:6}}', '{{mini:4}}']],
+  ['festa', ['{{mini:13}}', '{{mini:16}}', '{{mini:8}}']],
+  ['aguardando o pix', ['{{mini:3}}']],
+  ['risada', ['{{mini:5}}', '{{mini:10}}']],
+  ['tchau', ['{{mini:15}}', '{{mini:24}}']],
+];
+const digita = document.getElementById('digita'), achados = document.getElementById('achados');
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const achar = figs => {
+  achados.classList.remove('sai');
+  achados.innerHTML = figs.map((f, n) => `<img src="${f}" alt="" style="--n:${n}">`).join('');
+};
+achar(buscas[0][1]);
+let topoVisivel = true;
+new IntersectionObserver(e => { topoVisivel = e[0].isIntersecting; }).observe(digita);
+(async () => {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  for (let i = 1; ; i = (i + 1) % buscas.length) {
+    await espera(2400);
+    while (!topoVisivel || document.hidden) await espera(400);
+    const [texto, figs] = buscas[i];
+    achados.classList.add('sai');
+    while (digita.textContent) { digita.textContent = digita.textContent.slice(0, -1); await espera(40); }
+    await espera(250);
+    for (const letra of texto) { digita.textContent += letra; await espera(70 + Math.random() * 70); }
+    await espera(200);
+    achar(figs);
+  }
+})();
 
 // tela cheia: toca numa tela, passa com setas, deslizando ou pelo teclado
 const telas = [...document.querySelectorAll('.rolo button')].map(b => ({ src: b.querySelector('img').src, alt: b.querySelector('img').alt, nome: b.querySelector('b').textContent }));
