@@ -40,7 +40,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     // leitura de texto e do conteudo das figurinhas novas, no proprio celular
     // versao pelo Google Play Services: o modelo baixa sozinho e o app fica leve
