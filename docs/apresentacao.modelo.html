@@ -39,7 +39,7 @@ code{font-family:var(--m);font-size:.82em;background:color-mix(in srgb,var(--lin
 @keyframes pisca{50%{opacity:0}}
 /* a altura e fixa pra pagina nao pular quando troca a busca */
 .achados{display:flex;gap:10px;height:80px;margin-top:-6px}
-.achados img{width:80px;height:80px;filter:drop-shadow(0 6px 8px rgba(6,60,32,.25));animation:pula .38s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--n) * 80ms);transition:opacity .2s,transform .2s}
+.achados img{width:80px;height:80px;border-radius:12px;filter:drop-shadow(0 6px 8px rgba(6,60,32,.25));animation:pula .38s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--n) * 80ms);transition:opacity .2s,transform .2s}
 .achados.sai img{opacity:0;transform:scale(.7);animation:none}
 @keyframes pula{from{transform:scale(.2) rotate(-14deg);opacity:0}}
 .selos{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
@@ -79,7 +79,7 @@ section{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
 .veio{justify-self:start;max-width:92%;background:#202C33;border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:1.02rem;line-height:1.35}
 .veio small{display:block;font-weight:700;font-size:.82rem;color:var(--quem,#53BDEB)}
 .foi{justify-self:end;display:grid;justify-items:end;gap:2px}
-.foi img{width:142px;height:142px;display:block}
+.foi img{width:150px;height:150px;display:block;margin-top:6px;border-radius:10px}
 .busca{display:inline-flex;align-items:center;gap:7px;background:#103529;color:#D9FDD3;border-radius:999px;padding:5px 13px;font-size:.88rem;font-weight:600}
 .visto{color:#53BDEB;font-size:.86rem;letter-spacing:-.18em;padding-right:6px}
 .espera{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
@@ -170,7 +170,7 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
     <div class="texto">
       <span class="mono">App Android pro seu WhatsApp</span>
       <h1 class="grito">Figurinhas.</h1>
-      <div class="campo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1DAA61" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span id="digita">gato</span><i></i></div>
+      <div class="campo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1DAA61" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span id="digita">gato chorando</span><i></i></div>
       <div class="achados" id="achados" aria-hidden="true"></div>
       <p class="frase">Digitou, achou, mandou.</p>
       <ul class="selos"><li>Grátis</li><li>Sem cadastro</li><li>Busca sem internet</li></ul>
@@ -179,7 +179,7 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
     </div>
     <div class="vitrine">
       <button class="cel" data-tela="1" aria-label="Ver a tela de busca grande"><img src="{{img:resultado}}" alt="Busca por gato com quatro figurinhas encontradas"></button>
-      <img class="solta a" src="{{fig:pix}}" alt="">
+      <img class="solta a" src="{{fig:95}}" alt="">
     </div>
   </div>
 </header>
@@ -270,7 +270,7 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
   app/linhagem.bin   <span>liga a chave nova à antiga</span>
   tools/testar.sh    <span>testes no emulador</span>
   tools/telas.sh     <span>fotos de cada tela</span>
-  docs/              <span>esta página e o modelo</span></pre></div>
+  docs/              <span>modelo desta página</span></pre></div>
         <div><h4>Rotina</h4><dl class="tbl">
           <div><dt>Compilar e testar</dt><dd>Todo envio ao GitHub</dd></div>
           <div><dt>Publicar</dt><dd>Juntar no <code>main</code>: sai em Releases se passar nos testes</dd></div>
@@ -294,24 +294,25 @@ footer .grito{font-size:clamp(3rem,10vw,5rem)}
 {
 // mensagem que chegou, o que a pessoa digitou no app e a figurinha que foi
 const papos = [
-  ['Lucas', '#53BDEB', 'Reunião segunda, 8h. Câmera ligada.', 'segunda-feira', '{{fig:segundou}}', 'Gato apavorado: segundou'],
-  ['Pizza de sexta', '#FFB347', 'Quem ainda não pagou a pizza?', 'aguardando o pix', '{{fig:pix}}', 'Dinheiro voando: aguardando o pix'],
-  ['Mãe', '#F48FB1', 'Quem comeu a lasanha que tava na geladeira?', 'gato comendo', '{{fig:gato}}', 'Gato apaixonado por uma pizza'],
-  ['Churrasco', '#7BD3B5', 'Cadê você? Já acabou a carne', 'atrasado', '{{fig:javou}}', 'Preguiça pendurada: já vou'],
-  ['Primo', '#C9A6FF', 'Te pago semana que vem, sem falta', 'desconfiado', '{{fig:sei}}', 'Cara de dúvida: sei...'],
-  ['Grupo do prédio', '#FFD54F', 'Voluntários pra lavar a garagem?', 'sumido', '{{fig:sumi}}', 'Fantasma: sumi'],
+  ['Bia', '#F48FB1', 'Tenho uma pra te contar', 'fofoca', '{{fig:65}}', 'Cachorro malicioso: tem alguma fofoquinha?'],
+  ['Chefe', '#53BDEB', 'Reunião segunda, 8h. Câmera ligada.', 'segunda-feira', '{{fig:116}}', 'Cachorro sozinho no ônibus: segundou'],
+  ['Crush', '#FFB347', 'A gente precisa conversar', 'vou chorar', '{{fig:203}}', 'Cachorro lacrimejando: eu vo conta até 3 e chorar'],
+  ['Grupo da facul', '#7BD3B5', 'Alguém entendeu a matéria da prova?', 'faculdade', '{{fig:46}}', 'Burro engenheiro: esqueci tudo o que aprendi na faculdade'],
+  ['Primo', '#C9A6FF', 'Te pago semana que vem, sem falta', 'desconfiado', '{{fig:111}}', 'Cachorro olhando de lado'],
+  ['Rolê de sexta', '#FFD54F', 'Só falta você pagar a pizza', 'sem dinheiro', '{{fig:148}}', 'Bolso da calça vazio'],
 ];
 document.getElementById('papos').innerHTML = papos.map(([quem, cor, msg, busca, fig, alt]) =>
   `<div class="papo"><div class="veio" style="--quem:${cor}"><small>${quem}</small>${msg}</div>
   <div class="foi"><span class="busca"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>${busca}</span><img src="${fig}" alt="${alt}"><span class="visto" aria-label="lida">✓✓</span></div></div>`).join('');
 
-// a busca do topo digita sozinha. cada figurinha de exemplo tem mesmo a palavra buscada
+// a busca do topo digita sozinha. cada figurinha tem mesmo a palavra buscada
 const buscas = [
-  ['gato', ['{{mini:7}}', '{{mini:1}}', '{{mini:6}}', '{{mini:4}}']],
-  ['festa', ['{{mini:13}}', '{{mini:16}}', '{{mini:8}}']],
-  ['aguardando o pix', ['{{mini:3}}']],
-  ['risada', ['{{mini:5}}', '{{mini:10}}']],
-  ['tchau', ['{{mini:15}}', '{{mini:24}}']],
+  ['gato chorando', ['{{mini:112}}', '{{mini:102}}', '{{mini:74}}']],
+  ['não quero trabalhar', ['{{mini:114}}', '{{mini:129}}', '{{mini:116}}', '{{mini:120}}']],
+  ['dançando', ['{{anim:28}}', '{{anim:17}}', '{{anim:97}}', '{{anim:24}}']],
+  ['aura', ['{{mini:133}}', '{{mini:121}}', '{{mini:132}}']],
+  ['nem ligo', ['{{mini:86}}', '{{mini:16}}', '{{mini:249}}']],
+  ['dinheiro', ['{{mini:159}}', '{{mini:148}}', '{{mini:150}}']],
 ];
 const digita = document.getElementById('digita'), achados = document.getElementById('achados');
 const espera = ms => new Promise(r => setTimeout(r, ms));
