@@ -1,0 +1,36 @@
+#!/bin/sh
+# no emulador: a versao com a chave antiga aceita a nova por cima, e o app se atualiza sozinho
+set -ex
+P=br.rafael.figurinhas
+A="$P/.MainActivity"
+mkdir -p telas
+versao() { adb shell dumpsys package $P | grep -m1 versionCode | sed 's/.*versionCode=\([0-9]*\).*/\1/'; }
+vivo() { sleep 5; adb shell pidof $P; }
+
+adb root; adb wait-for-device; sleep 3
+adb install antiga.apk
+adb shell am start -W -n $A; vivo
+adb shell "echo guardado > /data/data/$P/files/prova.txt"
+adb install -r figurinhas.apk
+adb shell cat /data/data/$P/files/prova.txt | grep guardado
+adb shell am start -W -n $A; vivo
+adb uninstall $P
+
+# instala a versao nova sem nenhum toque, so com o app fechado
+adb install teste.apk
+adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
+adb push teste-nova.apk /data/local/tmp/nova.apk
+adb shell am start -W -n $A; vivo
+adb shell run-as $P mkdir -p files
+adb shell run-as $P cp /data/local/tmp/nova.apk files/nova.apk
+DE=$(versao)
+adb shell am start -W -n $A --es demo_instalar nova.apk; sleep 8
+[ "$(versao)" = "$DE" ]
+adb shell input keyevent HOME
+for i in $(seq 1 40); do [ "$(versao)" = "$DE" ] || break; sleep 3; done
+[ "$(versao)" -gt "$DE" ]
+adb shell am start -W -n $A; sleep 4
+adb exec-out screencap -p > telas/00_atualizado.png
+adb shell pidof $P
+adb uninstall $P
+echo "atualizacao ok: $DE -> nova" > telas/testes.txt

@@ -11,29 +11,20 @@ android {
         minSdk = 28
         targetSdk = 34
         // numero do build do github vira a versao, assim o android aceita atualizar por cima
-        val build = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        val build = (System.getenv("VERSAO") ?: "1").toInt()
         versionCode = build
         versionName = "0.$build"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
-    // chave fixa pra cada build novo instalar por cima do anterior sem desinstalar
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("assinatura.jks")
-            storePassword = "figurinhas"
-            keyAlias = "figurinhas"
-            keyPassword = "figurinhas"
-        }
-    }
     buildTypes {
-        getByName("debug") {
-            // compacta o app (tira codigo nao usado)
+        // o ci assina depois, com a chave que fica nos segredos do github
+        release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

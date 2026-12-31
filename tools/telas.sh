@@ -4,7 +4,7 @@ set -x
 P=br.rafael.figurinhas
 A="$P/.MainActivity"
 mkdir -p telas
-adb install -r figurinhas.apk
+adb install -r teste.apk
 adb shell run-as $P mkdir -p files
 adb push demo.zip /data/local/tmp/demo.zip
 adb shell run-as $P cp /data/local/tmp/demo.zip files/demo.zip
