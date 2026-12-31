@@ -10,102 +10,69 @@ concurrency:
 env:
   VERSAO: ${{ github.run_number }}
 jobs:
-  # teste: duas versoes de depuracao, pro emulador. final: a que vai pro celular, assinada
-  apk:
+  # duas versoes de depuracao, pro emulador. a segunda tem o numero maior, pra testar a atualizacao sozinha
+  teste:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        tipo: [teste, final]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/preparar
+      - run: gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste.apk
+      - run: VERSAO=$((VERSAO + 1)) gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste-nova.apk
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: "3.11"
-      # os vetores de ia so sao gerados de novo quando o script ou o vocabulario mudam
-      - uses: actions/cache@v4
-        id: vet
-        with:
-          path: app/src/main/assets/vetores.bin
-          key: vetores-${{ hashFiles('tools/gerar_vetores.py', 'tools/vocab_extra.txt', 'app/src/main/assets/sinonimos.json') }}
-      - if: steps.vet.outputs.cache-hit != 'true'
-        run: |
-          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet sentence-transformers
-          python tools/gerar_vetores.py app/src/main/assets/vetores.bin
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-          cache-read-only: false
-      - run: mkdir saida
-      # a segunda tem o numero maior, pra testar a atualizacao sozinha
-      - if: matrix.tipo == 'teste'
-        run: |
-          gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste.apk
-          VERSAO=$((VERSAO + 1)) gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste-nova.apk
-      # a linhagem liga a chave nova a antiga, assim quem ja tem o app atualiza sem desinstalar
-      - if: matrix.tipo == 'final'
+          name: apk-teste
+          path: saida
+
+  # a que vai pro celular. a linhagem liga a chave nova a antiga, assim quem ja tem o app atualiza sem desinstalar
+  final:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - run: gradle assembleRelease
+      - name: assinar
         env:
           CHAVE: ${{ secrets.ASSINATURA_B64 }}
           SENHA: ${{ secrets.ASSINATURA_SENHA }}
         run: |
-          gradle assembleRelease
           echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/chave.jks"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$RUNNER_TEMP/chave.jks" --ks-pass env:SENHA --lineage app/linhagem.bin \
             --rotation-min-sdk-version 28 --min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
             --out saida/figurinhas.apk app/build/outputs/apk/release/app-release-unsigned.apk
           rm "$RUNNER_TEMP/chave.jks"
           cp app/src/main/assets/vetores.bin saida/
-      - run: ls -la saida
       - uses: actions/upload-artifact@v4
         with:
-          name: apk-${{ matrix.tipo }}
+          name: apk-final
           path: saida
 
-  # testa a atualizacao num emulador e tira print de cada tela, pra revisar sem precisar do celular
+  # print de cada tela, pra revisar sem precisar do celular
   telas:
-    needs: apk
+    needs: teste
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        teste: [testar, telas]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: apk-*
-          merge-multiple: true
       - run: pip install --quiet pillow && python3 tools/demo_dados.py demo.zip
+      - uses: ./.github/actions/emulador
+        with:
+          script: telas
+
+  testar:
+    needs: [teste, final]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
       # ultima versao com a chave antiga
       - run: curl -sSfL -o antiga.apk https://github.com/rfaelvitor/figurinhas-busca/releases/download/build-33/figurinhas.apk
-      - name: kvm
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: ./.github/actions/emulador
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          ram-size: 4096M
-          script: sh tools/${{ matrix.teste }}.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: prints-${{ matrix.teste }}
-          path: telas
+          script: testar
 
   # so vai pro celular de todo mundo depois de passar no emulador
   publicar:
-    needs: [apk, telas]
+    needs: [telas, testar]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

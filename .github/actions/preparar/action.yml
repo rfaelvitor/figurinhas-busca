@@ -1,0 +1,30 @@
+name: preparar
+description: vetores de ia, java e gradle
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    # os vetores so sao gerados de novo quando o script ou o vocabulario mudam
+    - uses: actions/cache@v4
+      id: vet
+      with:
+        path: app/src/main/assets/vetores.bin
+        key: vetores-${{ hashFiles('tools/gerar_vetores.py', 'tools/vocab_extra.txt', 'app/src/main/assets/sinonimos.json') }}
+    - if: steps.vet.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+        pip install --quiet sentence-transformers
+        python tools/gerar_vetores.py app/src/main/assets/vetores.bin
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: "8.9"
+        cache-read-only: false
+    - shell: bash
+      run: mkdir saida
