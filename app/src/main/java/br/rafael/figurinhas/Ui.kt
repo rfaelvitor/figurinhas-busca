@@ -61,25 +61,32 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 
-// cores tiradas do icone: roxo do fundo e amarelo da figurinha
-private val Roxo = Color(0xFF5B2DBF)
+// paleta do whatsapp: verde de destaque, fundo branco ou azul quase preto, cinzas azulados
+private val Roxo = Color(0xFF1DAA61)
 private val Amarelo = Color(0xFFFFC83D)
+val VerdeZap = Color(0xFF1DAA61)
 
 private val Claro = lightColorScheme(
-    primary = Roxo, onPrimary = Color.White, primaryContainer = Color(0xFFE9DDFF), onPrimaryContainer = Color(0xFF22104F),
-    secondary = Amarelo, onSecondary = Color(0xFF3A2470), secondaryContainer = Color(0xFFFFF0C7), onSecondaryContainer = Color(0xFF3A2A00),
-    background = Color(0xFFFBF8FF), onBackground = Color(0xFF1E1530),
-    surface = Color(0xFFFBF8FF), onSurface = Color(0xFF1E1530),
-    surfaceVariant = Color(0xFFEEE7FA), onSurfaceVariant = Color(0xFF5E5470),
-    surfaceContainer = Color(0xFFF3EEFC), surfaceContainerHigh = Color(0xFFEDE6F8), outline = Color(0xFFCFC4E2)
+    primary = Color(0xFF1DAA61), onPrimary = Color.White, primaryContainer = Color(0xFFD9FDD3), onPrimaryContainer = Color(0xFF0A3A1D),
+    secondary = Color(0xFF1DAA61), onSecondary = Color.White, secondaryContainer = Color(0xFFD9FDD3), onSecondaryContainer = Color(0xFF0A3A1D),
+    background = Color.White, onBackground = Color(0xFF111B21),
+    surface = Color.White, onSurface = Color(0xFF111B21),
+    surfaceVariant = Color(0xFFF0F2F5), onSurfaceVariant = Color(0xFF667781),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7F8FA),
+    surfaceContainer = Color(0xFFF7F8FA), surfaceContainerHigh = Color(0xFFF0F2F5), surfaceContainerHighest = Color(0xFFE9EDEF),
+    outline = Color(0xFFD1D7DB), outlineVariant = Color(0xFFE9EDEF),
+    error = Color(0xFFEA0038), errorContainer = Color(0xFFFFE5EA), onErrorContainer = Color(0xFF5C0016)
 )
 private val Escuro = darkColorScheme(
-    primary = Color(0xFFCBB8FF), onPrimary = Color(0xFF2A1560), primaryContainer = Color(0xFF41269A), onPrimaryContainer = Color(0xFFE9DDFF),
-    secondary = Amarelo, onSecondary = Color(0xFF3A2470), secondaryContainer = Color(0xFF4A3B10), onSecondaryContainer = Color(0xFFFFE9A8),
-    background = Color(0xFF15101E), onBackground = Color(0xFFECE4F7),
-    surface = Color(0xFF15101E), onSurface = Color(0xFFECE4F7),
-    surfaceVariant = Color(0xFF2A2236), onSurfaceVariant = Color(0xFFBFB4D2),
-    surfaceContainer = Color(0xFF1E1729), surfaceContainerHigh = Color(0xFF261E33), outline = Color(0xFF4A405C)
+    primary = Color(0xFF21C063), onPrimary = Color(0xFF0B141A), primaryContainer = Color(0xFF103529), onPrimaryContainer = Color(0xFFD9FDD3),
+    secondary = Color(0xFF21C063), onSecondary = Color(0xFF0B141A), secondaryContainer = Color(0xFF103529), onSecondaryContainer = Color(0xFFD9FDD3),
+    background = Color(0xFF0B141A), onBackground = Color(0xFFE9EDEF),
+    surface = Color(0xFF0B141A), onSurface = Color(0xFFE9EDEF),
+    surfaceVariant = Color(0xFF202C33), onSurfaceVariant = Color(0xFF8696A0),
+    surfaceContainerLowest = Color(0xFF0B141A), surfaceContainerLow = Color(0xFF111B21),
+    surfaceContainer = Color(0xFF111B21), surfaceContainerHigh = Color(0xFF202C33), surfaceContainerHighest = Color(0xFF2A3942),
+    outline = Color(0xFF2A3942), outlineVariant = Color(0xFF1F2C34),
+    error = Color(0xFFF15C6D), errorContainer = Color(0xFF3B1A20), onErrorContainer = Color(0xFFFFD9DE)
 )
 
 @Composable
