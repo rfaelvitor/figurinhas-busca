@@ -7,5 +7,7 @@ class Figurinhas : Application() {
         super.onCreate()
         Avisos.criarCanal(this)
         Updater.agendar(this)
+        Sync.iniciar(this)
+        if (Prefs.backupUri(this).isNotBlank()) Backup.agendar(this)
     }
 }

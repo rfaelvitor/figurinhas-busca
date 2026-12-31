@@ -2,24 +2,93 @@ package br.rafael.figurinhas
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Presentation
+import android.content.Context
+import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 // sincroniza as favoritas: o whatsapp web roda escondido dentro do app (como mais um aparelho conectado)
-// e o app copia as figurinhas da aba Favoritas. So manda alguma coisa quando a pessoa pede pra mandar
-// uma figurinha com som: ai ele abre a conversa escolhida e toca na figurinha, como no computador.
-class Sync(private val a: Activity) {
+// e o app copia as figurinhas da aba Favoritas, com o app aberto ou fechado
+@SuppressLint("StaticFieldLeak")
+object Sync {
+    private lateinit var a: Context
+    private val principal = Handler(Looper.getMainLooper())
+    private fun naTela(f: () -> Unit) { principal.post(f) }
+
+    fun iniciar(ctx: Context) {
+        a = ctx.applicationContext
+        listaConversas.value = conversasRecentes()
+        val pedido = PeriodicWorkRequestBuilder<Trabalho>(6, TimeUnit.HOURS).setConstraints(REDE).build()
+        WorkManager.getInstance(a).enqueueUniquePeriodicWork("sincronizar", ExistingPeriodicWorkPolicy.KEEP, pedido)
+    }
+
+    private val REDE = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    // roda como trabalho do android, assim continua mesmo se a pessoa sair do app
+    fun pedir(manual: Boolean, conectar: String? = null, espera: Long = 0) {
+        if (web != null) { if (manual) this.manual = true; return }
+        if (manual) {
+            this.manual = true
+            codigo.value = ""
+            estado.value = if (conectar != null) Estado.Conectando else Estado.Sincronizando
+            mensagem.value = ""; total.intValue = 0; feitas.intValue = 0; esperandoFavoritar.value = false
+        }
+        val dados = Data.Builder().putBoolean("manual", manual).putString("conectar", conectar).build()
+        val pedido = OneTimeWorkRequestBuilder<Trabalho>().setInputData(dados).setInitialDelay(espera, TimeUnit.MILLISECONDS)
+            .setConstraints(if (manual) Constraints.NONE else REDE).build()
+        WorkManager.getInstance(a).enqueueUniqueWork("sincronizar_agora", ExistingWorkPolicy.REPLACE, pedido)
+    }
+
+    class Trabalho(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+        override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+            val numero = inputData.getString("conectar")
+            if (web != null || (numero == null && !Prefs.conectado(a))) return@withContext Result.success()
+            manual = inputData.getBoolean("manual", false)
+            if (numero != null) conectar(numero) else sincronizar()
+            try {
+                // o android corta um trabalho com 10 minutos
+                withTimeoutOrNull(9 * 60_000L) { while (rodando()) delay(500) }
+                if (rodando()) falhar("Demorou demais. Tente de novo.")
+            } finally {
+                if (rodando()) cancelar()
+                fechar()
+            }
+            if (estado.value == Estado.Erro && numero == null && !manual && runAttemptCount < 3) Result.retry() else Result.success()
+        }
+    }
 
     enum class Estado { Parado, Conectando, Conectado, Sincronizando, Processando, Pronto, Desconectado, Erro, Preparando, Enviando }
 
@@ -43,16 +112,13 @@ class Sync(private val a: Activity) {
     private var modo = ""
     @Volatile private var ultimoSinal = 0L
     @Volatile private var ultimoPasso = ""
-    private val vigia = android.os.Handler(android.os.Looper.getMainLooper())
+    private val vigia = Handler(Looper.getMainLooper())
     private val checar = object : Runnable {
         override fun run() {
             if (estado.value != Estado.Sincronizando) return
             if (System.currentTimeMillis() - ultimoSinal > 150_000) {
                 Store.log(a, "sync: travou em '$ultimoPasso'")
-                estado.value = Estado.Erro
-                mensagem.value = "A sincronização travou ($ultimoPasso). Toque em tentar de novo."
-                modo = ""
-                aoTerminar?.invoke()
+                falhar("O WhatsApp Web parou de responder.")
                 return
             }
             vigia.postDelayed(this, 15_000)
@@ -60,11 +126,74 @@ class Sync(private val a: Activity) {
     }
     private fun sinal(passo: String? = null) { ultimoSinal = System.currentTimeMillis(); if (passo != null) ultimoPasso = passo }
 
-    val web: WebView by lazy { criarWeb() }
+    // codigo de 8 letras pra pessoa digitar no whatsapp
+    val codigo = mutableStateOf("")
+
+    private var web: WebView? = null
+    private var vitrine: Presentation? = null
+    private var telaVirtual: VirtualDisplay? = null
+    private var quadros: ImageReader? = null
+
+    private fun abrir(url: String) {
+        if (web == null) { web = criarWeb(); esconder() }
+        web!!.loadUrl(url)
+    }
+
+    // a pagina fica numa tela virtual do app: o android trata como tela de verdade e nao congela,
+    // mesmo com o app fechado
+    fun esconder() {
+        val w = web ?: return
+        if (vitrine != null) return
+        soltar()
+        val m = a.resources.displayMetrics
+        val q = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2)
+        q.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, principal)
+        val d = a.getSystemService(DisplayManager::class.java)
+            .createVirtualDisplay("figurinhas", m.widthPixels, m.heightPixels, m.densityDpi, q.surface, 0)
+        quadros = q; telaVirtual = d
+        vitrine = Presentation(a, d.display).apply { setContentView(w); show() }
+    }
+
+    // mostra a pagina dentro do app, pra quem prefere conectar por ela
+    fun mostrar(tela: Activity): WebView? {
+        soltar()
+        (web?.context as? MutableContextWrapper)?.baseContext = tela
+        return web
+    }
+
+    private fun soltar() {
+        (web?.parent as? ViewGroup)?.removeView(web)
+        (web?.context as? MutableContextWrapper)?.baseContext = a
+        vitrine?.dismiss(); telaVirtual?.release(); quadros?.close()
+        vitrine = null; telaVirtual = null; quadros = null
+    }
+
+    private fun fechar() {
+        modo = ""
+        vigia.removeCallbacks(checar)
+        soltar()
+        web?.destroy(); web = null
+    }
+
+    private fun falhar(msg: String, novo: Estado = Estado.Erro) {
+        if (!rodando()) return
+        Store.log(a, "sync: $msg")
+        modo = ""
+        esperandoFavoritar.value = false
+        mensagem.value = msg
+        estado.value = novo
+        aoTerminar?.invoke()
+    }
+
+    private fun caiu() {
+        Prefs.marcarConectado(a, false)
+        if (!manual) Avisos.mostrar(a, Avisos.RECONECTAR, "O WhatsApp desconectou", "Reconecte pra suas favoritas novas continuarem entrando sozinhas.")
+        falhar("O WhatsApp desconectou este aparelho. Conecte de novo.", Estado.Desconectado)
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun criarWeb(): WebView =
-        WebView(a).apply {
+        WebView(MutableContextWrapper(a)).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -83,9 +212,15 @@ class Sync(private val a: Activity) {
             addJavascriptInterface(Ponte(), "FigAndroid")
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (modo == "conectar") view.evaluateJavascript(JS_ESPERA_LOGIN, null)
+                    if (modo == "conectar") {
+                        view.evaluateJavascript(JS_ESPERA_LOGIN, null)
+                        view.evaluateJavascript(JS_CODIGO.replace("@NUM@", org.json.JSONObject.quote(numero)), null)
+                    }
                     if (modo == "sincronizar") { modo = "rodando"; view.evaluateJavascript(JS_COLETA.replace("@GANCHO@", JS_GANCHO), null) }
                     if (modo == "preparar" && url.startsWith("https://web.whatsapp.com")) view.evaluateJavascript(JS_PRONTO.replace("@GANCHO@", JS_GANCHO), null)
+                }
+                override fun onReceivedError(view: WebView, r: WebResourceRequest, e: WebResourceError) {
+                    if (r.isForMainFrame) falhar("Sem internet. Confira a conexão e tente de novo.")
                 }
             }
         }
@@ -98,7 +233,6 @@ class Sync(private val a: Activity) {
     private val tempoEnvio = Runnable { terminarEnvio(false, "O WhatsApp Web demorou demais pra responder.") }
 
     val listaConversas = mutableStateOf<List<String>>(emptyList())
-    init { a.runOnUiThread { listaConversas.value = conversasRecentes() } }
 
     fun webAtivo() = rodando() || estado.value == Estado.Preparando || estado.value == Estado.Enviando
 
@@ -108,13 +242,13 @@ class Sync(private val a: Activity) {
         webPronto = false
         estado.value = Estado.Preparando
         modo = "preparar"
-        web.loadUrl("https://web.whatsapp.com/send?phone=${Prefs.meuNumero(a)}")
+        abrir("https://web.whatsapp.com/send?phone=${Prefs.meuNumero(a)}")
     }
 
     fun largar() {
         if (estado.value != Estado.Preparando) return
-        modo = ""; webPronto = false; envioPendente = null
-        web.loadUrl("about:blank")
+        webPronto = false; envioPendente = null
+        fechar()
         estado.value = Estado.Parado
     }
 
@@ -131,14 +265,14 @@ class Sync(private val a: Activity) {
         enviandoPara.value = alvo
         Store.log(a, "envio com som: ${f.id}")
         val js = JS_ENVIAR.replace("@GANCHO@", JS_GANCHO).replace("@ALVO@", org.json.JSONObject.quote(alvo)).replace("@ID@", org.json.JSONObject.quote(f.id))
-        val rodar = { modo = "enviando"; web.evaluateJavascript(js, null); Unit }
+        val rodar = { modo = "enviando"; web?.evaluateJavascript(js, null); Unit }
         val estava = estado.value
         estado.value = Estado.Enviando
         vigia.removeCallbacks(tempoEnvio); vigia.postDelayed(tempoEnvio, 120_000)
         if (webPronto) rodar()
         else {
             envioPendente = rodar
-            if (estava != Estado.Preparando) { webPronto = false; modo = "preparar"; web.loadUrl("https://web.whatsapp.com/send?phone=${Prefs.meuNumero(a)}") }
+            if (estava != Estado.Preparando) { webPronto = false; modo = "preparar"; abrir("https://web.whatsapp.com/send?phone=${Prefs.meuNumero(a)}") }
         }
         idEnvio = f.id
     }
@@ -148,29 +282,29 @@ class Sync(private val a: Activity) {
         vigia.removeCallbacks(tempoEnvio)
         if (estado.value != Estado.Enviando) return
         Store.log(a, "envio com som: ${if (ok) "ok" else "falhou"} $msg")
-        modo = ""; webPronto = false; envioPendente = null
-        web.loadUrl("about:blank")
+        webPronto = false; envioPendente = null
+        fechar()
         estado.value = Estado.Parado
         val cb = aoEnviar; aoEnviar = null
         cb?.invoke(ok, msg)
-        (a as? MainActivity)?.pedirTranscricao()
     }
-
-    fun soltar() { (web.parent as? ViewGroup)?.removeView(web) }
 
     fun rodando() = estado.value in setOf(Estado.Conectando, Estado.Sincronizando, Estado.Processando)
 
-    // tela de conexao: a pessoa ve o whatsapp web e conecta com o codigo por numero de telefone
-    fun conectar() {
+    private var numero = ""
+
+    // preenche o numero na pagina de conexao e traz o codigo pra tela do app
+    private fun conectar(num: String) {
+        numero = num
+        codigo.value = ""
         estado.value = Estado.Conectando
         mensagem.value = ""
         modo = "conectar"
-        web.loadUrl("https://web.whatsapp.com/")
+        Store.log(a, "conectar: comecou")
+        abrir("https://web.whatsapp.com/")
     }
 
-    fun sincronizar() {
-        val num = Prefs.meuNumero(a)
-        if (num.isBlank()) { conectar(); return }
+    private fun sincronizar() {
         conhecidos = Store.figs(a).map { it.id }.filter { it.isNotBlank() }.toSet()
         feitas.intValue = 0; total.intValue = 0; novas.intValue = 0; removidas.intValue = 0; falhas = 0
         esperandoFavoritar.value = false
@@ -178,15 +312,27 @@ class Sync(private val a: Activity) {
         estado.value = Estado.Sincronizando
         mensagem.value = "Abrindo o WhatsApp Web…"
         modo = "sincronizar"
-        Store.log(a, "sync: comecou")
+        Store.log(a, "sync: comecou" + if (manual) "" else " sozinha")
+        esconder()
         sinal("abrindo o WhatsApp Web"); vigia.removeCallbacks(checar); vigia.postDelayed(checar, 15_000)
-        web.loadUrl("https://web.whatsapp.com/send?phone=$num")
+        abrir("https://web.whatsapp.com/send?phone=${Prefs.meuNumero(a)}")
+    }
+
+    // so nos testes: ve se a tela virtual desenha e conta o tempo com o app fechado e a tela apagada
+    fun testarFundo() {
+        abrir("about:blank")
+        principal.postDelayed({
+            web?.evaluateJavascript("""(function(){ var q = 0, t = 0, v = 0;
+  (function f(){ q++; requestAnimationFrame(f); })(); setInterval(function(){ t++; }, 100);
+  new IntersectionObserver(function(e){ v += e.length; }).observe(document.body);
+  var n = 0; setInterval(function(){ n++; FigAndroid.log('fundo ' + n * 5 + 's quadros=' + q + ' relogio=' + t + ' visto=' + v + ' ' + document.visibilityState); q = 0; t = 0; }, 5000); })()""", null)
+        }, 1500)
+        principal.postDelayed({ fechar() }, 45_000)
     }
 
     fun cancelar() {
-        modo = ""
-        vigia.removeCallbacks(checar)
-        web.loadUrl("about:blank")
+        fechar()
+        WorkManager.getInstance(a).cancelUniqueWork("sincronizar_agora")
         esperandoFavoritar.value = false
         estado.value = Estado.Parado
         mensagem.value = ""
@@ -194,47 +340,57 @@ class Sync(private val a: Activity) {
     }
 
     fun desconectar() {
-        modo = ""
-        web.loadUrl("about:blank")
+        fechar()
         WebStorage.getInstance().deleteAllData()
         CookieManager.getInstance().removeAllCookies(null)
         Prefs.marcarConectado(a, false); Prefs.salvarNumero(a, "")
         estado.value = Estado.Parado
     }
 
-    inner class Ponte {
+    class Ponte {
         @JavascriptInterface fun log(m: String) { sinal(m); Store.log(a, "sync: $m") }
         @JavascriptInterface fun conectou(jid: String) {
             // jid vem tipo 554797048612:12@c.us
             val num = jid.trim('"').substringBefore(':').substringBefore('@').filter { it.isDigit() }
             Store.log(a, "sync: conectado")
             Prefs.salvarNumero(a, num); Prefs.marcarConectado(a, true)
-            a.runOnUiThread { estado.value = Estado.Conectado; sincronizar() }
+            naTela { estado.value = Estado.Conectado; sincronizar() }
+        }
+        @JavascriptInterface fun codigo(c: String) { Store.log(a, "conectar: codigo pronto"); naTela { codigo.value = c } }
+        @JavascriptInterface fun codigoFalhou(m: String) {
+            Store.log(a, "conectar: falhou $m")
+            naTela {
+                falhar(when (m) {
+                    "limite" -> "O WhatsApp pediu pra esperar um pouco antes de tentar de novo."
+                    "pagina" -> "O WhatsApp Web não abriu. Tente de novo."
+                    else -> "O WhatsApp não aceitou esse número. Confira o DDD e o número."
+                })
+            }
         }
         @JavascriptInterface fun estado(s: String) {
             Store.log(a, "sync: estado $s")
-            a.runOnUiThread {
+            naTela {
                 when (s) {
-                    "desconectado" -> { Prefs.marcarConectado(a, false); estado.value = Estado.Desconectado; mensagem.value = "O WhatsApp Web desconectou. Conecte de novo." }
-                    "sem_favoritas" -> { mensagem.value = "Não achei a aba de favoritas. Favorite uma figurinha no celular e tente de novo."; estado.value = Estado.Erro }
-                    "favoritas_vazias" -> { mensagem.value = "O WhatsApp ainda não mandou suas favoritas pro app. Com a sincronização rodando, favorite uma figurinha no WhatsApp e volte."; estado.value = Estado.Erro }
-                    else -> { mensagem.value = "Não consegui abrir o painel de figurinhas ($s)."; estado.value = Estado.Erro }
+                    "desconectado" -> caiu()
+                    "demorou" -> falhar("O WhatsApp Web demorou pra abrir. Tente de novo.")
+                    "sem_favoritas" -> falhar("Não achei suas favoritas. Favorite uma figurinha no WhatsApp e tente de novo.")
+                    "favoritas_vazias" -> falhar("O WhatsApp ainda não mandou suas favoritas. Favorite uma figurinha e tente de novo.")
+                    else -> falhar("O WhatsApp Web mudou alguma coisa e não achei as figurinhas.")
                 }
-                aoTerminar?.invoke()
             }
         }
         @JavascriptInterface fun pronto(conversas: String) {
             Store.log(a, "whatsapp web pronto pra mandar")
             a.getSharedPreferences("p", Activity.MODE_PRIVATE).edit().putString("conversas", conversas).apply()
-            a.runOnUiThread {
+            naTela {
                 listaConversas.value = conversasRecentes()
                 webPronto = true
                 envioPendente?.let { envioPendente = null; it() }
             }
         }
         @JavascriptInterface fun envio(r: String) {
-            a.runOnUiThread {
-                if (estado.value == Estado.Preparando) { if (r == "desconectado") Prefs.marcarConectado(a, false); largar(); return@runOnUiThread }
+            naTela {
+                if (estado.value == Estado.Preparando) { if (r == "desconectado") Prefs.marcarConectado(a, false); largar(); return@naTela }
                 when {
                     r == "ok" -> terminarEnvio(true, "")
                     r == "desconectado" -> { Prefs.marcarConectado(a, false); terminarEnvio(false, "O WhatsApp Web desconectou. Conecte de novo nos Ajustes.") }
@@ -256,19 +412,19 @@ class Sync(private val a: Activity) {
             if (f.animada == animada(bytes)) {
                 dest.writeBytes(if (f.animada) bytes else paraPacote(bytes) ?: bytes)
                 Store.log(a, "sync: troquei $h por uma versao maior (${bytes.size}B)")
-                a.runOnUiThread { ImgCache.limpar() }
+                naTela { ImgCache.limpar() }
             }
         }
-        @JavascriptInterface fun vazio() { sinal("esperando favoritas"); a.runOnUiThread { esperandoFavoritar.value = true; mensagem.value = "Esperando suas favoritas chegarem…" } }
-        @JavascriptInterface fun mensagem(m: String) { sinal(m); Store.log(a, "sync: $m"); a.runOnUiThread { mensagem.value = m } }
-        @JavascriptInterface fun total(n: Int) { sinal("copiando"); a.runOnUiThread { esperandoFavoritar.value = false; total.intValue = n } }
+        @JavascriptInterface fun vazio() { sinal("esperando favoritas"); naTela { esperandoFavoritar.value = true; mensagem.value = "Esperando suas favoritas chegarem…" } }
+        @JavascriptInterface fun mensagem(m: String) { sinal(m); Store.log(a, "sync: $m"); naTela { mensagem.value = m } }
+        @JavascriptInterface fun total(n: Int) { sinal("copiando"); naTela { esperandoFavoritar.value = false; total.intValue = n } }
         @JavascriptInterface fun conhece(h: String): Boolean = h in conhecidos
-        @JavascriptInterface fun existe(h: String) { sinal(); a.runOnUiThread { feitas.intValue++ } }
-        @JavascriptInterface fun falhou() { sinal(); falhas++; a.runOnUiThread { feitas.intValue++ } }
+        @JavascriptInterface fun existe(h: String) { sinal(); naTela { feitas.intValue++ } }
+        @JavascriptInterface fun falhou() { sinal(); falhas++; naTela { feitas.intValue++ } }
         @JavascriptInterface fun nova(h: String, b64: String) {
             sinal()
             File(pasta, "$h.webp").writeBytes(Base64.decode(b64, Base64.DEFAULT))
-            a.runOnUiThread { feitas.intValue++; novas.intValue++ }
+            naTela { feitas.intValue++; novas.intValue++ }
         }
         @JavascriptInterface fun marcaSom(h: String) { sinal(); Store.marcarSom(a, h) }
         @JavascriptInterface fun precisaSom(h: String): Boolean = !File(Store.dir(a), "$h.som").exists()
@@ -282,22 +438,21 @@ class Sync(private val a: Activity) {
             val ordem = lista.split(',').filter { it.isNotBlank() }
             if (ordem.isNotEmpty()) File(a.filesDir, "ordem_favoritas.txt").writeText(ordem.joinToString("\n"))
             val vistas = ordem.toSet()
-            a.runOnUiThread { estado.value = Estado.Processando; mensagem.value = "Descrevendo as figurinhas novas…" }
+            naTela { estado.value = Estado.Processando; mensagem.value = "Descrevendo as figurinhas novas…" }
             io.execute { processar(vistas) }
         }
         @JavascriptInterface fun erro(e: String) {
             Store.log(a, "sync: erro $e")
-            a.runOnUiThread { estado.value = Estado.Erro; mensagem.value = "A sincronização parou: $e"; aoTerminar?.invoke() }
+            naTela { falhar("A sincronização parou no meio.") }
         }
     }
 
     private fun processar(vistas: Set<String>) {
         try {
-            val atuais = Store.figs(a).toMutableList()
-            var prox = (atuais.maxOfOrNull { it.n } ?: 0) + 1
+            val chegaram = mutableListOf<Fig>()
             val novasFiles = pasta.listFiles()?.filter { it.name.endsWith(".webp") } ?: emptyList()
             for ((i, f) in novasFiles.withIndex()) {
-                a.runOnUiThread { mensagem.value = "Descrevendo figurinha ${i + 1} de ${novasFiles.size}…" }
+                naTela { mensagem.value = "Descrevendo figurinha ${i + 1} de ${novasFiles.size}…" }
                 val id = f.nameWithoutExtension
                 val bytes = f.readBytes()
                 val anim = animada(bytes)
@@ -306,7 +461,7 @@ class Sync(private val a: Activity) {
                 if (anim) destino.writeBytes(bytes) else destino.writeBytes(paraPacote(bytes) ?: bytes)
                 val bmp = primeiroQuadro(destino)
                 val (texto, tags) = if (bmp != null) Descrever.descrever(bmp) else ("" to "")
-                atuais += Fig(prox++, nome, anim, texto, tags.ifBlank { "figurinha" } + if (anim) " animada" else "", id, "celular")
+                chegaram += Fig(0, nome, anim, texto, tags.ifBlank { "figurinha" } + if (anim) " animada" else "", id, "celular")
                 f.delete()
             }
             // o whatsapp web de um aparelho recem conectado so conhece as favoritas mexidas depois da conexao,
@@ -316,33 +471,39 @@ class Sync(private val a: Activity) {
             val arqVistos = File(a.filesDir, "vistos_no_web.txt")
             val jaVistos = if (arqVistos.exists()) arqVistos.readLines().filter { it.isNotBlank() }.toMutableSet() else mutableSetOf()
             if (falhas == 0 && vistas.isNotEmpty()) {
+                val atuais = Store.figs(a)
                 val sairiam = atuais.filter { it.id.isNotBlank() && it.id in jaVistos && it.id !in vistas }
                 if (sairiam.size > 3 && sairiam.size > atuais.size * 0.3) {
                     Store.log(a, "sync: ${sairiam.size} sairiam de uma vez, nao removi nada por seguranca")
                 } else if (sairiam.isNotEmpty()) {
                     Store.paraLixeira(a, sairiam)
-                    atuais.removeAll { f -> sairiam.any { it.n == f.n } }
+                    Store.mudar(a) { l -> l.filter { f -> sairiam.none { it.arquivo == f.arquivo } } }
                     tiradas = sairiam.size
                 }
                 jaVistos.addAll(vistas)
                 arqVistos.writeText(jaVistos.joinToString("\n"))
             }
-            Store.salvarIndice(a, atuais)
+            // junta so no fim: a ia pode ter mexido na lista enquanto isso
+            Store.mudar(a) { l -> var n = l.maxOfOrNull { it.n } ?: 0; l + chegaram.map { it.copy(n = ++n) } }
             Prefs.marcarSync(a)
+            Avisos.tirar(a, Avisos.RECONECTAR)
             Store.log(a, "sync: fim, ${novasFiles.size} novas, $tiradas removidas, $falhas falhas")
-            a.runOnUiThread {
+            naTela {
                 removidas.intValue = tiradas
                 estado.value = Estado.Pronto
+                val n = chegaram.size
                 mensagem.value = when {
-                    novasFiles.isEmpty() && tiradas == 0 -> "Tudo em dia."
-                    else -> "${novasFiles.size} nova${if (novasFiles.size == 1) "" else "s"}, $tiradas removida${if (tiradas == 1) "" else "s"}."
+                    n > 0 -> "$n ${if (n == 1) "favorita nova" else "favoritas novas"}"
+                    tiradas > 0 -> "$tiradas ${if (tiradas == 1) "removida" else "removidas"}"
+                    else -> "Tudo em dia"
                 }
                 aoTerminar?.invoke()
+                IA.agendar(a)
                 Ouvir.pendentes(a)
             }
         } catch (e: Exception) {
             Store.log(a, "sync: erro ao processar ${e.message}")
-            a.runOnUiThread { estado.value = Estado.Erro; mensagem.value = "Erro ao guardar as figurinhas novas."; aoTerminar?.invoke() }
+            naTela { falhar("Não deu pra guardar as figurinhas novas.") }
         }
         modo = ""
     }
@@ -372,7 +533,45 @@ class Sync(private val a: Activity) {
         return null
     }
 
-    companion object {
+    // preenche o numero, avanca e fica de olho no codigo
+    private const val JS_CODIGO = """
+(async function(){
+  if (window.__figCodigo) return; window.__figCodigo = true;
+  var A = window.FigAndroid, NUM = @NUM@;
+  var dormir = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  async function esperar(fn, ms){ var t0 = Date.now(); while (Date.now() - t0 < ms){ var v = fn(); if (v) return v; await dormir(300); } return null; }
+  var id = function(n){ return document.querySelector('[data-testid="' + n + '"]'); };
+  var dentro = function(){ return document.querySelector('#pane-side'); };
+  var link = await esperar(function(){ return dentro() || id('phone-number-input') || id('link_device_qr_phone_number_link') || id('link_device_qr_phone_number_shortcut_link'); }, 60000);
+  if (dentro()) return;
+  if (!link) { A.codigoFalhou('pagina'); return; }
+  if (!id('phone-number-input')) link.click();
+  var campo = await esperar(function(){ return id('phone-number-input'); }, 10000);
+  if (!campo) { A.codigoFalhou('pagina'); return; }
+  campo.focus();
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, '+' + NUM);
+  campo.dispatchEvent(new Event('input', {bubbles: true}));
+  await dormir(800);
+  var tela = id('link-device-phone-number-entry-screen');
+  var avancar = id('link-device-phone-number-entry-next-button') || Array.prototype.slice.call((tela || document).querySelectorAll('button:not([data-testid])')).pop();
+  if (!avancar) { A.codigoFalhou('pagina'); return; }
+  avancar.click();
+  var ultimo = '', t0 = Date.now();
+  while (!dentro()) {
+    var c = document.querySelector('[data-link-code]');
+    var novo = c ? c.getAttribute('data-link-code').replace(/[^A-Za-z0-9]/g, '') : '';
+    if (novo && novo !== ultimo) { ultimo = novo; A.codigo(novo); }
+    var erro = id('link-device-phone-number-entry-screen-error');
+    if (!ultimo && erro && erro.textContent.trim()) { A.codigoFalhou(erro.textContent.trim()); return; }
+    if (id('link_device_phone_number_rate_limit_qr_button')) { A.codigoFalhou('limite'); return; }
+    if (!ultimo && Date.now() - t0 > 45000) { A.codigoFalhou('pagina'); return; }
+    var velho = id('link_device_phone_code_expired_refresh_button');
+    if (velho) velho.click();
+    await dormir(700);
+  }
+})();
+"""
+
         // espera o login na tela de conexao e pega o proprio numero salvo pelo whatsapp web
         private const val JS_ESPERA_LOGIN = """
 (function(){
@@ -528,9 +727,11 @@ window.__figSomDaMensagem = async function(msg){
   try {
     A.mensagem('Entrando no WhatsApp Web…');
     A.log('esperando a conversa abrir');
-    var rodape = await esperar(function(){ return document.querySelector('footer'); }, 90000);
+    var rodape = await esperar(function(){ return document.querySelector('footer') || document.querySelector('[data-testid="link-device-qr-code"]'); }, 90000);
+    if (rodape && !document.querySelector('footer')) rodape = null;
     if (!rodape) {
-      if (document.querySelector('canvas') || !document.querySelector('#pane-side')) { A.estado('desconectado'); return; }
+      if (document.querySelector('canvas,[data-testid="link-device-qr-code"],[data-testid="link_device_qr_phone_number_link"]')) { A.estado('desconectado'); return; }
+      if (!document.querySelector('#pane-side')) { A.estado('demorou'); return; }
       A.estado('sem_conversa'); return;
     }
     A.mensagem('Abrindo suas favoritas…');
@@ -630,5 +831,4 @@ window.__figSomDaMensagem = async function(msg){
   } catch(e) { A.erro(String(e)); }
 })();
 """
-    }
 }

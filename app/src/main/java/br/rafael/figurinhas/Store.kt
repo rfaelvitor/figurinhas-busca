@@ -33,17 +33,20 @@ object Store {
         return sem.replace(Regex("[^a-z0-9 ?!]"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
+    fun indice(ctx: Context) = File(ctx.filesDir, "indice.json")
+
     fun figs(ctx: Context): List<Fig> {
         cache?.let { return it }
-        val f = File(ctx.filesDir, "indice.json")
-        if (!f.exists()) return emptyList()
+        val f = indice(ctx)
+        return if (f.exists()) lerIndice(f).also { cache = it } else emptyList()
+    }
+
+    fun lerIndice(f: File): List<Fig> {
         val arr = JSONObject(f.readText()).getJSONArray("itens")
-        val lista = (0 until arr.length()).map {
+        return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             Fig(o.getInt("n"), o.getString("arquivo"), o.getBoolean("animada"), o.optString("texto"), o.optString("tags"), o.optString("id"), o.optString("origem"))
         }
-        cache = lista
-        return lista
     }
 
     @Synchronized fun salvarIndice(ctx: Context, lista: List<Fig>) {
@@ -52,15 +55,17 @@ object Store {
             .put("texto", f.texto).put("tags", f.tags).put("id", f.id).put("origem", f.origem))
         val tmp = File(ctx.filesDir, "indice.tmp")
         tmp.writeText(JSONObject().put("versao", 2).put("itens", arr).toString())
-        tmp.renameTo(File(ctx.filesDir, "indice.json"))
+        tmp.renameTo(indice(ctx))
         limparCache()
     }
 
     fun limparCache() { cache = null; Vetores.limpar() }
 
-    @Synchronized fun atualizar(ctx: Context, arquivo: String, mudar: (Fig) -> Fig) {
-        salvarIndice(ctx, figs(ctx).map { if (it.arquivo == arquivo) mudar(it) else it })
-    }
+    // toda mudanca na lista passa por aqui, pra ia e a sincronizacao nao gravarem uma por cima da outra
+    @Synchronized fun mudar(ctx: Context, f: (List<Fig>) -> List<Fig>) = salvarIndice(ctx, f(figs(ctx)))
+
+    fun atualizar(ctx: Context, arquivo: String, troca: (Fig) -> Fig) =
+        mudar(ctx) { l -> l.map { if (it.arquivo == arquivo) troca(it) else it } }
 
     // figurinhas com som: o whatsapp ainda nao deixa outro app mandar o audio junto,
     // entao guardamos quais sao, o audio (quando o whatsapp web entrega) e o que e falado nele
