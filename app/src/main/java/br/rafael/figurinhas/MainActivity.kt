@@ -31,8 +31,7 @@ class MainActivity : ComponentActivity() {
     val importando = mutableStateOf(false)
     val pacotesOk = mutableStateOf(false)
     val atalhoOk = mutableStateOf(false)
-    val nova = mutableStateOf<Updater.Versao?>(null)
-    val baixandoUpdate = mutableStateOf(false)
+    val atualizacaoPendente = mutableStateOf(false)
     val aviso = mutableStateOf<String?>(null)
     val recentes = mutableStateOf<List<String>>(emptyList())
     val sugestoes = mutableStateOf<List<String>>(emptyList())
@@ -124,7 +123,11 @@ class MainActivity : ComponentActivity() {
             escolhaSom.value = Triple("", listOf(it), it)
         }
         setContent { App(this) }
-        if (intent.getStringExtra("demo_tela") == null) io.execute { Updater.buscarNova(this)?.let { nova.value = it } }
+        if (BuildConfig.DEBUG) intent.getStringExtra("demo_instalar")?.let { Updater.procurar(this, arquivo = it) }
+        else Updater.procurar(this)
+        val versao = Updater.versaoAtual(this)
+        if (Prefs.versaoVista(this) in 1 until versao) resultadoSync.value = "Atualizado pra versão $versao" to false
+        Prefs.marcarVersaoVista(this, versao)
         // carrega os vetores de ia em segundo plano pra primeira busca nao travar
         io.execute { Vetores.carregar(this) }
     }
@@ -133,6 +136,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         pacotesOk.value = Prefs.pacoteNoWhatsApp(this, Store.PACK_EST) && Prefs.pacoteNoWhatsApp(this, Store.PACK_ANIM)
         autoOk.value = AutoConfirma.ativo(this)
+        atualizacaoPendente.value = Prefs.atualizacaoPendente(this)
         atualizarListas()
         IA.agendar(this)
         // sincroniza sozinho se faz mais de 6 horas, sem atrapalhar a busca
@@ -317,16 +321,12 @@ class MainActivity : ComponentActivity() {
     fun concluirConfiguracao() { Prefs.marcarConfigurado(this); tela.value = Tela.Busca }
 
     fun atualizarApp() {
-        val v = nova.value ?: return
-        if (!Updater.podeInstalar(this)) return
-        baixandoUpdate.value = true
-        io.execute {
-            try { Updater.baixarEInstalar(this, v) } catch (e: Exception) {
-                Store.log(this, "atualizador: erro ${e.message}")
-                runOnUiThread { baixandoUpdate.value = false; aviso.value = "A atualização não baixou. Tente de novo com internet." }
-            }
-        }
+        if (Updater.podeInstalar(this)) Updater.procurar(this, agora = true) else Updater.pedirPermissao(this)
     }
+
+    override fun onStart() { super.onStart(); naTela = true }
+    override fun onStop() { super.onStop(); naTela = false }
+    companion object { @Volatile var naTela = false }
 
     val lixeira = mutableIntStateOf(0)
 

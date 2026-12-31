@@ -258,7 +258,7 @@ private fun ResultadoSync(a: MainActivity, modifier: Modifier) {
             Text(if (erro) "⚠️" else "✅", fontSize = 22.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (erro) "Não deu pra sincronizar" else "Favoritas sincronizadas", fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                Text(if (erro) "Não deu pra sincronizar" else if (txt.startsWith("Atualizado")) "Figurinhas" else "Favoritas sincronizadas", fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     color = if (erro) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(txt, fontSize = 14.sp, color = if (erro) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer)
             }
@@ -549,7 +549,7 @@ private fun Busca(a: MainActivity) {
     LaunchedEffect(Unit) { foco.requestFocus() }
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        AnimatedVisibility(a.nova.value != null) {
+        AnimatedVisibility(a.atualizacaoPendente.value) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 0.dp).clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp, 10.dp),
@@ -557,9 +557,7 @@ private fun Busca(a: MainActivity) {
             ) {
                 Text("Tem uma versão nova do app", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer)
-                TextButton(onClick = { a.atualizarApp() }, enabled = !a.baixandoUpdate.value) {
-                    Text(if (a.baixandoUpdate.value) "Baixando…" else "Atualizar")
-                }
+                TextButton(onClick = { a.atualizarApp() }) { Text("Instalar") }
             }
         }
 

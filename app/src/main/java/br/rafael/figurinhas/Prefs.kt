@@ -46,6 +46,12 @@ object Prefs {
 
     fun limparHistorico(ctx: Context) = sp(ctx).edit().remove("recentes").apply()
 
+    // versao baixada esperando um toque, e a ultima que a pessoa viu aberta
+    fun atualizacaoPendente(ctx: Context) = sp(ctx).getBoolean("atualizacao_pendente", false)
+    fun marcarAtualizacaoPendente(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("atualizacao_pendente", v).apply()
+    fun versaoVista(ctx: Context) = sp(ctx).getInt("versao_vista", 0)
+    fun marcarVersaoVista(ctx: Context, v: Int) = sp(ctx).edit().putInt("versao_vista", v).apply()
+
     // o whatsapp responde se o pacote ja foi adicionado
     fun pacoteNoWhatsApp(ctx: Context, id: String): Boolean = try {
         val uri = Uri.parse("content://com.whatsapp.provider.sticker_whitelist_check/is_whitelisted").buildUpon()
