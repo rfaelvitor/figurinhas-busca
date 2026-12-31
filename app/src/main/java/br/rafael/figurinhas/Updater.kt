@@ -22,7 +22,6 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,7 +29,7 @@ import java.util.concurrent.TimeUnit
 
 // procura versao nova no github uma vez por dia e instala por cima, sem toque, com o app fechado
 object Updater {
-    private const val API = "https://api.github.com/repos/rfaelvitor/figurinhas-busca/releases/latest"
+    private const val RELEASES = "https://github.com/rfaelvitor/figurinhas-busca/releases"
     private val REDE = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     data class Versao(val numero: Int, val url: String)
@@ -52,15 +51,12 @@ object Updater {
     }
 
     private fun buscarNova(ctx: Context): Versao? {
-        val c = URL(API).openConnection() as HttpURLConnection
-        c.setRequestProperty("Accept", "application/vnd.github+json")
+        // a pagina redireciona pra ultima versao. a api do github nega quando muita gente usa o mesmo ip, comum no 4g
+        val c = URL("$RELEASES/latest").openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
         c.connectTimeout = 15_000; c.readTimeout = 15_000
-        val o = JSONObject(c.inputStream.bufferedReader().readText())
-        val n = o.getString("tag_name").removePrefix("build-").toInt()
-        val assets = o.getJSONArray("assets")
-        val url = (0 until assets.length()).map { assets.getJSONObject(it) }
-            .firstOrNull { it.getString("name").endsWith(".apk") }?.getString("browser_download_url")
-        return if (url != null && n > versaoAtual(ctx)) Versao(n, url) else null
+        val n = c.getHeaderField("Location")?.substringAfterLast("build-")?.toIntOrNull() ?: throw java.io.IOException("resposta ${c.responseCode}")
+        return if (n > versaoAtual(ctx)) Versao(n, "$RELEASES/download/build-$n/figurinhas.apk") else null
     }
 
     private fun baixar(ctx: Context, v: Versao): File {
