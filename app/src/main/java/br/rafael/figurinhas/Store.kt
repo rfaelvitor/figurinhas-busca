@@ -312,7 +312,7 @@ object Store {
     }
 
     fun gerarIcones(ctx: Context) {
-        for ((pack, cor) in listOf(PACK_EST to "#0F8A4F", PACK_ANIM to "#7A3FD1")) {
+        for ((pack, cor) in listOf(PACK_EST to "#0F8A4F", PACK_ANIM to "#128C7E")) {
             val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)

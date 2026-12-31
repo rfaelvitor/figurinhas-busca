@@ -409,7 +409,7 @@ private fun PassoOla() {
     Spacer(Modifier.height(36.dp))
     // tres "figurinhas" de enfeite pra dar o clima
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        listOf(Triple("😹", -8f, Color(0xFFFFC83D)), Triple("💸", 5f, Color(0xFF9B7BEA)), Triple("😴", -3f, Color(0xFF7BD3B5))).forEach { (e, giro, cor) ->
+        listOf(Triple("😹", -8f, Color(0xFFFFC83D)), Triple("💸", 5f, Color(0xFF53BDEB)), Triple("😴", -3f, Color(0xFF7BD3B5))).forEach { (e, giro, cor) ->
             Box(
                 Modifier.padding(horizontal = 8.dp).size(84.dp).graphicsLayer { rotationZ = giro }
                     .clip(RoundedCornerShape(22.dp)).background(cor),
@@ -442,7 +442,7 @@ private fun PassoPacotes(a: MainActivity) {
     TituloGrande("Ganhe 2 pacotes 🔍", "É neles que a sua busca aparece, dentro do WhatsApp.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SeloPacote(R.drawable.ic_tile, "Busca", MaterialTheme.colorScheme.primary)
-        SeloPacote(R.drawable.ic_tile, "Busca GIF", Color(0xFF7A3FD1))
+        SeloPacote(R.drawable.ic_tile, "Busca GIF", Color(0xFF128C7E))
     }
     Spacer(Modifier.height(20.dp))
     CartaoEstado(
@@ -663,7 +663,9 @@ private fun Busca(a: MainActivity) {
 
     // atalho pra sugestao por conversa, no lugar do botao verde de nova conversa
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.BottomEnd) {
-        AnimatedVisibility(q.isBlank() && a.total.intValue > 0, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+        // com o teclado aberto o botao cobria a grade, entao so aparece com ele fechado
+        @OptIn(ExperimentalLayoutApi::class) val teclado = WindowInsets.isImeVisible
+        AnimatedVisibility(q.isBlank() && a.total.intValue > 0 && !teclado, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             ExtendedFloatingActionButton(
                 onClick = { a.tela.value = Tela.Sugerir },
                 modifier = Modifier.padding(20.dp),
@@ -697,7 +699,7 @@ private fun Busca(a: MainActivity) {
     }
 
     detalhe?.let { f ->
-        ModalBottomSheet(onDismissRequest = { detalhe = null }) {
+        ModalBottomSheet(onDismissRequest = { detalhe = null }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
             Column(Modifier.padding(24.dp, 0.dp, 24.dp, 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Figura(f.arquivo, Modifier.size(160.dp))
                 val ctx = LocalContext.current
@@ -712,7 +714,10 @@ private fun Busca(a: MainActivity) {
                     Text("\"${f.texto}\"", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                 }
-                Text(f.tags, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                // a ia pode ter colocado dezenas de palavras: mostra so o comeco
+                val palavras = f.tags.split(" ").filter { it.isNotBlank() }
+                Text(palavras.take(18).joinToString(" ") + if (palavras.size > 18) "…" else "", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = { detalhe = null; a.enviar(q, if (q.isBlank()) listOf(f) else res, f) }, Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Mandar no WhatsApp")
@@ -825,7 +830,7 @@ private fun Ajustes(a: MainActivity, fechar: () -> Unit) {
     var chaveIA by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = fechar, sheetState = estado) {
+    ModalBottomSheet(onDismissRequest = fechar, sheetState = estado, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             Text("Ajustes", Modifier.padding(24.dp, 0.dp, 24.dp, 4.dp), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text("${a.total.intValue} favoritas no app · versão ${Updater.versaoAtual(ctx)}", Modifier.padding(horizontal = 24.dp),
