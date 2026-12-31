@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -571,81 +572,106 @@ private fun Busca(a: MainActivity) {
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
-        Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 8.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextField(
-                value = q, onValueChange = { q = it },
-                modifier = Modifier.weight(1f).focusRequester(foco),
-                placeholder = {
-                    var i by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(Unit) { while (true) { delay(2600); i = (i + 1) % EXEMPLOS.size } }
-                    AnimatedContent(EXEMPLOS[i], label = "dica",
-                        transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }) { t ->
-                        Text("Buscar \"$t\"", maxLines = 1)
-                    }
-                },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Clear, "Limpar busca") } },
-                singleLine = true, shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (q.isNotBlank()) a.enviar(q, res, null) })
-            )
-            IconButton(onClick = { ajustes = true }) { Icon(Icons.Default.Settings, "Ajustes") }
+        // cabecalho no jeito do whatsapp: nome do app, ajustes e a barra de busca logo abaixo
+        val escuro = isSystemInDarkTheme()
+        Row(Modifier.fillMaxWidth().padding(20.dp, 10.dp, 6.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Figurinhas", Modifier.weight(1f), fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
+                color = if (escuro) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.primary)
+            IconButton(onClick = { ajustes = true }) { Icon(Icons.Default.Settings, "Ajustes", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        TextField(
+            value = q, onValueChange = { q = it },
+            modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 6.dp).heightIn(min = 50.dp).focusRequester(foco),
+            placeholder = {
+                var i by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) { while (true) { delay(2600); i = (i + 1) % EXEMPLOS.size } }
+                AnimatedContent(EXEMPLOS[i], label = "dica",
+                    transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }) { t ->
+                    Text("Buscar \"$t\"", maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Clear, "Limpar busca", tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+            singleLine = true, shape = RoundedCornerShape(26.dp),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                cursorColor = MaterialTheme.colorScheme.primary
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (q.isNotBlank()) a.enviar(q, res, null) })
+        )
+
+        // filtros como os da lista de conversas (Tudo, Nao lidas, Favoritas...)
+        val ctx = LocalContext.current
+        var filtro by rememberSaveable { mutableStateOf("Todas") }
+        val temSom = remember(a.total.intValue) { Store.figs(ctx).any { Store.temSom(ctx, it) } }
+        val filtros = listOf("Todas", "GIFs", "Paradas") + if (temSom) listOf("Com som") else emptyList()
+        val visiveis = when (filtro) {
+            "GIFs" -> res.filter { it.animada }
+            "Paradas" -> res.filter { !it.animada }
+            "Com som" -> res.filter { Store.temSom(ctx, it) }
+            else -> res
+        }
+        if (a.total.intValue > 0) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                items(filtros) { f -> Filtro(f, filtro == f) { filtro = f } }
+            }
         }
 
         when {
             a.total.intValue == 0 -> Vazio("Nenhuma figurinha ainda", "Abra os ajustes e importe seu arquivo de figurinhas.")
             q.isBlank() -> {
                 if (a.recentes.value.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(20.dp, 4.dp, 8.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recentes", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().padding(20.dp, 6.dp, 8.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Secao("Recentes", Modifier.weight(1f))
                         TextButton(onClick = { a.limparHistorico() }) { Text("Limpar") }
                     }
-                    Chips(a.recentes.value, null) { q = it }
+                    Chips(a.recentes.value, Icons.Default.Refresh) { q = it }
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp, 6.dp).clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer).clickable { a.tela.value = Tela.Sugerir }.padding(16.dp, 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Sem ideia do que mandar?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text("Cole a conversa e eu sugiro", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (a.sugestoes.value.isNotEmpty()) {
+                    Secao("O que você quer passar?", Modifier.padding(20.dp, 10.dp, 20.dp, 2.dp))
+                    Chips(a.sugestoes.value, null) { q = it }
                 }
-                if (a.maisUsadas.value.isNotEmpty()) {
-                    Text("Mais usadas", Modifier.padding(20.dp, 10.dp, 20.dp, 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (a.maisUsadas.value.isNotEmpty() && filtro == "Todas") {
+                    Secao("Mais usadas", Modifier.padding(20.dp, 12.dp, 20.dp, 6.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(a.maisUsadas.value, key = { it.n }) { f ->
-                            Bloco(f, Modifier, { a.enviar("", listOf(f), f) }, { detalhe = it }, tamanho = 80.dp)
+                            Bloco(f, Modifier, { a.enviar("", listOf(f), f) }, { detalhe = it }, tamanho = 76.dp)
                         }
                     }
                 }
-                if (a.sugestoes.value.isNotEmpty()) {
-                    Text("O que você quer passar?", Modifier.padding(20.dp, 10.dp, 20.dp, 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Chips(a.sugestoes.value, null) { q = it }
-                }
-                Legenda("Suas ${a.total.intValue} favoritas · toque pra mandar")
-                Grade(res, { a.enviar("", res, it) }, { detalhe = it })
+                Secao(if (filtro == "Todas") "Todas as favoritas · ${a.total.intValue}" else "$filtro · ${visiveis.size}", Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp))
+                Grade(visiveis, { a.enviar("", visiveis, it) }, { detalhe = it })
             }
             res.isEmpty() && buscou != q -> {
                 Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                 }
             }
-            res.isEmpty() -> {
-                Vazio("Nada com \"$q\"", "Tente o que aparece na figurinha ou o clima que você quer passar:")
+            visiveis.isEmpty() -> {
+                Vazio("Nada com \"$q\"", "Tente o que aparece na figurinha, quem está nela ou o clima que você quer passar.")
                 Chips(a.sugestoes.value, null) { q = it }
             }
             else -> {
-                Legenda("${res.size} resultado${if (res.size == 1) "" else "s"} · toque pra mandar")
-                Grade(res, { a.enviar(q, res, it) }, { detalhe = it })
+                Secao("${visiveis.size} resultado${if (visiveis.size == 1) "" else "s"} · toque pra mandar", Modifier.padding(20.dp, 8.dp, 20.dp, 4.dp))
+                Grade(visiveis, { a.enviar(q, visiveis, it) }, { detalhe = it })
             }
+        }
+    }
+
+    // atalho pra sugestao por conversa, no lugar do botao verde de nova conversa
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.BottomEnd) {
+        AnimatedVisibility(q.isBlank() && a.total.intValue > 0, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+            ExtendedFloatingActionButton(
+                onClick = { a.tela.value = Tela.Sugerir },
+                modifier = Modifier.padding(20.dp),
+                shape = RoundedCornerShape(16.dp),
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = { Icon(Icons.Default.Edit, null) },
+                text = { Text("Sugerir resposta", fontWeight = FontWeight.Medium) }
+            )
         }
     }
 
@@ -663,8 +689,8 @@ private fun Busca(a: MainActivity) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.5.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(if (a.sync.estado.value == Sync.Estado.Enviando) "Mandando com som pra ${a.sync.enviandoPara.value} 🔊" else "Indo pro pacote 🔍",
-                        fontWeight = FontWeight.SemiBold)
+                    Text(if (a.sync.estado.value == Sync.Estado.Enviando) "Mandando com som pra ${a.sync.enviandoPara.value}" else "Abrindo no WhatsApp",
+                        fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -706,10 +732,27 @@ private fun Busca(a: MainActivity) {
 private fun Chips(itens: List<String>, icone: androidx.compose.ui.graphics.vector.ImageVector?, tocar: (String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         items(itens) { r ->
-            AssistChip(onClick = { tocar(r) }, label = { Text(r, fontSize = 15.sp) }, shape = RoundedCornerShape(12.dp),
-                leadingIcon = icone?.let { { Icon(it, null, Modifier.size(16.dp)) } })
+            Row(Modifier.clip(RoundedCornerShape(50)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                .clickable { tocar(r) }.padding(12.dp, 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                icone?.let { Icon(it, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(6.dp)) }
+                Text(r, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
+}
+
+@Composable
+private fun Secao(t: String, modifier: Modifier = Modifier) {
+    Text(t, modifier, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Filtro(t: String, ligado: Boolean, tocar: () -> Unit) {
+    val fundo by androidx.compose.animation.animateColorAsState(
+        if (ligado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, label = "filtro")
+    Text(t, Modifier.clip(RoundedCornerShape(50)).background(fundo).clickable(onClick = tocar).padding(14.dp, 7.dp),
+        fontSize = 14.sp, fontWeight = FontWeight.Medium,
+        color = if (ligado) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -735,9 +778,9 @@ private fun Vazio(t: String, sub: String) {
 @Composable
 private fun Grade(lista: List<Fig>, tocar: (Fig) -> Unit, segurar: (Fig) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(88.dp),
-        contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        columns = GridCells.Adaptive(84.dp),
+        contentPadding = PaddingValues(10.dp, 4.dp, 10.dp, 110.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         items(lista, key = { it.n }) { f -> Bloco(f, Modifier.animateItemPlacement(), tocar, segurar) }
     }
@@ -756,23 +799,22 @@ private fun Bloco(f: Fig, modifier: Modifier, tocar: (Fig) -> Unit, segurar: (Fi
     Box(
         modifier.then(if (tamanho != null) Modifier.size(tamanho) else Modifier.aspectRatio(1f))
             .graphicsLayer { scaleX = escala; scaleY = escala }
-            .clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+            .clip(RoundedCornerShape(14.dp)).background(if (apertado) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
             .combinedClickable(interactionSource = toque, indication = null,
                 onClick = { vibra.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); tocar(f) },
                 onLongClick = { vibra.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); segurar(f) })
             .padding(6.dp)
     ) {
         Figura(f.arquivo, Modifier.fillMaxSize())
-        if (comSom) {
-            Text("🔊", Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.secondary).padding(3.dp, 0.dp), fontSize = 11.sp)
-        }
-        if (f.animada) {
-            Text("GIF", Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.secondary).padding(4.dp, 1.dp),
-                fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondary)
-        }
+        if (comSom) Selo("som", Modifier.align(Alignment.BottomStart))
+        if (f.animada) Selo("GIF", Modifier.align(Alignment.BottomEnd))
     }
+}
+
+@Composable
+private fun Selo(t: String, modifier: Modifier) {
+    Text(t, modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = .92f)).padding(5.dp, 1.dp),
+        fontSize = 10.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -780,14 +822,30 @@ private fun Bloco(f: Fig, modifier: Modifier, tocar: (Fig) -> Unit, segurar: (Fi
 private fun Ajustes(a: MainActivity, fechar: () -> Unit) {
     var diag by remember { mutableStateOf<String?>(null) }
     var semRes by remember { mutableStateOf(false) }
+    var chaveIA by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = fechar, sheetState = estado) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
-            Text("Ajustes", Modifier.padding(24.dp, 0.dp, 24.dp, 4.dp), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Ajustes", Modifier.padding(24.dp, 0.dp, 24.dp, 4.dp), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text("${a.total.intValue} favoritas no app · versão ${Updater.versaoAtual(ctx)}", Modifier.padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+            Grupo("IA das figurinhas") {
+                val total = a.total.intValue
+                val feitas = a.iaFeitas.intValue
+                if (!a.temChaveIA.value) {
+                    ItemAjuste(Icons.Default.Star, "Ligar a IA", "Descreve cada figurinha: quem aparece, o que está escrito e dezenas de palavras pra busca") { chaveIA = true }
+                } else {
+                    ItemAjuste(Icons.Default.Star, if (feitas >= total) "Todas descritas" else "Descrevendo: $feitas de $total",
+                        a.iaErro.value.ifBlank { if (feitas >= total) "As novas são descritas assim que chegam" else "Roda sozinho em segundo plano, pode fechar o app" },
+                        ok = feitas >= total && total > 0) { chaveIA = true }
+                    if (feitas < total && total > 0) {
+                        LinearProgressIndicator(progress = { feitas / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(72.dp, 0.dp, 24.dp, 8.dp))
+                    }
+                    if (feitas > 0) ItemAjuste(Icons.Default.Refresh, "Descrever todas de novo", "Refaz as palavras de todas as figurinhas") { a.refazerIA() }
+                }
+            }
             Grupo("Suas favoritas") {
                 if (a.conectado.value) {
                     ItemAjuste(Icons.Default.Refresh, "Sincronizar agora",
@@ -819,6 +877,26 @@ private fun Ajustes(a: MainActivity, fechar: () -> Unit) {
             }
         }
     }
+    if (chaveIA) {
+        var k by remember { mutableStateOf(Prefs.chaveIA(ctx)) }
+        AlertDialog(onDismissRequest = { chaveIA = false },
+            title = { Text("Chave do Gemini") },
+            text = {
+                Column {
+                    Text("A IA do Google descreve cada figurinha. A chave é grátis e fica só neste celular. As imagens vão pro Google pra serem descritas.",
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = {
+                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://aistudio.google.com/apikey")))
+                    }, contentPadding = PaddingValues(0.dp)) { Text("Criar chave grátis no Google AI Studio") }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(value = k, onValueChange = { k = it.trim() }, singleLine = true, label = { Text("Cole a chave aqui") },
+                        modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { TextButton(enabled = k.length > 20, onClick = { a.salvarChaveIA(k); chaveIA = false }) { Text("Salvar") } },
+            dismissButton = { TextButton(onClick = { chaveIA = false }) { Text("Cancelar") } })
+    }
     if (semRes) {
         AlertDialog(onDismissRequest = { semRes = false }, title = { Text("Buscas sem resultado") },
             text = { Text(a.semResultado.value.joinToString("\n"), Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) },
@@ -839,23 +917,20 @@ private fun Ajustes(a: MainActivity, fechar: () -> Unit) {
 
 @Composable
 private fun Grupo(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
-    Text(titulo, Modifier.padding(24.dp, 20.dp, 24.dp, 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-        .padding(vertical = 4.dp), content = conteudo)
+    Text(titulo, Modifier.padding(24.dp, 22.dp, 24.dp, 4.dp), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+    Column(Modifier.fillMaxWidth(), content = conteudo)
 }
 
+// linha de ajuste no jeito do whatsapp: icone cinza, titulo e uma linha de apoio
 @Composable
 private fun ItemAjuste(icone: androidx.compose.ui.graphics.vector.ImageVector, t: String, sub: String, ok: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center) {
-            Icon(if (ok) Icons.Default.Check else icone, null, Modifier.size(20.dp),
-                tint = if (ok) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-        Spacer(Modifier.width(14.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(24.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (ok) Icons.Default.Check else icone, null, Modifier.size(24.dp),
+            tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(24.dp))
         Column(Modifier.weight(1f)) {
-            Text(t, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(sub, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
