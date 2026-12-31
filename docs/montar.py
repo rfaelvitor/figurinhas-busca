@@ -5,8 +5,8 @@ from PIL import Image
 
 pasta, demo = sys.argv[1:3]
 TELAS = {"busca": 21, "resultado": 22, "responder": 18, "codigo": 5, "buscando": 19, "ajustes": 23, "escuro": 26}
-# print, topo e base do recorte, no tamanho original
-CORTES = {"c-busca": (22, 1190, 1510), "c-climas": (18, 690, 1432), "c-novas": (24, 120, 300), "c-atualiza": (0, 120, 300), "c-ia": (23, 925, 1140), "c-backup": (16, 610, 1010)}
+# print e pedaços do recorte (topo, base), no tamanho original
+CORTES = {"c-busca": (22, 290, 700, 1180, 1510), "c-climas": (18, 690, 1432), "c-novas": (24, 120, 862), "c-atualiza": (29, 120, 862), "c-ia": (17, 290, 1010), "c-backup": (15, 1235, 1715)}
 FIGS = {"gato": 1, "pix": 3, "segundou": 4, "sei": 14, "javou": 22, "sumi": 24}
 TEXTOS = {
     "resumo": "falta o celular",
@@ -20,8 +20,12 @@ def uri(im, tipo, **op):
 def tela(n): return Image.open(glob.glob(f"{pasta}/{n:02d}_*.png")[0]).convert("RGB")
 def img(m):
     if m[1] in TELAS: return uri(tela(TELAS[m[1]]).resize((585, 1300), Image.LANCZOS), "JPEG", quality=82)
-    n, y0, y1 = CORTES[m[1]]
-    return uri(tela(n).crop((0, y0, 1080, y1)).resize((810, (y1 - y0) * 3 // 4), Image.LANCZOS), "JPEG", quality=86)
+    n, *ys = CORTES[m[1]]
+    partes = [tela(n).crop((0, a, 1080, b)) for a, b in zip(ys[::2], ys[1::2])]
+    im = Image.new("RGB", (1080, sum(p.height for p in partes)))
+    y = 0
+    for p in partes: im.paste(p, (0, y)); y += p.height
+    return uri(im.resize((810, y * 3 // 4), Image.LANCZOS), "JPEG", quality=86)
 z = zipfile.ZipFile(demo)
 def fig(m):
     arq = next(a for a in z.namelist() if a.startswith(f"stickers/{FIGS[m[1]]:03d}_"))
