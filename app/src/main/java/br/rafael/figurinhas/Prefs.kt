@@ -46,6 +46,19 @@ object Prefs {
 
     fun limparHistorico(ctx: Context) = sp(ctx).edit().remove("recentes").apply()
 
+    // backup: onde fica o arquivo e quando foi gravado (0 = precisa escolher o lugar de novo)
+    fun backupUri(ctx: Context) = sp(ctx).getString("backup_uri", "")!!
+    fun salvarBackupUri(ctx: Context, u: String) = sp(ctx).edit().putString("backup_uri", u).apply()
+    fun ultimoBackup(ctx: Context) = sp(ctx).getLong("ultimo_backup", 0)
+    fun marcarBackup(ctx: Context, quando: Long) = sp(ctx).edit().putLong("ultimo_backup", quando).apply()
+
+    // o android nao conta se o inicio automatico da xiaomi esta ligado, entao guarda que a pessoa ja abriu a tela
+    fun viuAutostart(ctx: Context) = sp(ctx).getBoolean("viu_autostart", false)
+    fun marcarAutostart(ctx: Context) = sp(ctx).edit().putBoolean("viu_autostart", true).apply()
+    // a confirmacao automatica ja esteve ligada: se aparecer desligada, foi o celular que tirou
+    fun autoJaLigou(ctx: Context) = sp(ctx).getBoolean("auto_ja_ligou", false)
+    fun marcarAutoLigou(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("auto_ja_ligou", v).apply()
+
     // versao baixada esperando um toque, e a ultima que a pessoa viu aberta
     fun atualizacaoPendente(ctx: Context) = sp(ctx).getBoolean("atualizacao_pendente", false)
     fun marcarAtualizacaoPendente(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("atualizacao_pendente", v).apply()
