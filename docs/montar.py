@@ -6,7 +6,7 @@ from PIL import Image
 pasta, demo = sys.argv[1:3]
 TELAS = {"busca": 21, "resultado": 22, "responder": 18, "codigo": 5, "buscando": 19, "ajustes": 23, "escuro": 26}
 # print e pedaços do recorte (topo, base), no tamanho original
-CORTES = {"c-busca": (22, 290, 700, 1180, 1510), "c-climas": (18, 690, 1432), "c-novas": (24, 120, 862), "c-atualiza": (29, 120, 862), "c-ia": (17, 290, 1010), "c-backup": (15, 1235, 1715)}
+CORTES = {"c-busca": (22, 290, 700, 1180, 1510), "c-climas": (18, 690, 1432), "c-novas": (24, 120, 640), "c-atualiza": (29, 120, 640), "c-ia": (17, 290, 1010), "c-backup": (16, 500, 1010)}
 FIGS = {"gato": 1, "pix": 3, "segundou": 4, "sei": 14, "javou": 22, "sumi": 24}
 TEXTOS = {
     "resumo": "falta o celular",
