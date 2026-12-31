@@ -10,7 +10,7 @@ CORTES = {"c-busca": (22, 290, 700, 1180, 1510), "c-climas": (18, 690, 1432), "c
 FIGS = {"gato": 1, "pix": 3, "segundou": 4, "sei": 14, "javou": 22, "sumi": 24}
 TEXTOS = {
     "resumo": "falta o celular",
-    "como-esta": "Versão nova pronta e testada em emulador. No celular, só a versão anterior foi usada, por uma pessoa.",
+    "como-esta": "Versão nova no ar, testada em emulador. No celular, só a versão anterior foi usada, por uma pessoa.",
     "data": datetime.datetime.now().strftime("%d/%m/%Y às %H:%M"),
 }
 
