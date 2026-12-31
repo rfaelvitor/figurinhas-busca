@@ -342,7 +342,11 @@ class MainActivity : ComponentActivity() {
     }
     fun salvarChaveIA(k: String) {
         Prefs.salvarChaveIA(this, k); Prefs.marcarErroIA(this, "")
-        lerIA(); IA.agendar(this)
+        aviso.value = "Testando a chave com uma figurinha…"
+        io.execute {
+            val r = IA.testar(this, k)
+            runOnUiThread { aviso.value = r; lerIA(); IA.agendar(this) }
+        }
     }
     fun refazerIA() {
         IA.pasta(this).listFiles()?.forEach { it.delete() }

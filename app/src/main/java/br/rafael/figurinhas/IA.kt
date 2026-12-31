@@ -114,6 +114,19 @@ object IA {
         Store.atualizar(ctx, f.arquivo) { it.copy(texto = texto, tags = novas.joinToString(" ")) }
     }
 
+    // testa a chave com uma figurinha e devolve uma frase pra mostrar
+    fun testar(ctx: Context, chave: String): String {
+        val f = faltando(ctx).firstOrNull() ?: Store.figs(ctx).firstOrNull() ?: return "Sem figurinhas pra testar."
+        return try {
+            val r = descrever(ctx, f, chave)
+            aplicar(ctx, f, r)
+            Store.log(ctx, "ia: teste ok com ${Prefs.modeloIA(ctx)}")
+            "A IA funcionou. Primeira figurinha: \"${r.optString("descricao")}\". As outras vão sendo descritas em segundo plano."
+        } catch (e: ChaveRuim) { "O Google recusou essa chave. Confira se copiou ela inteira."
+        } catch (e: SemCota) { "A chave funciona, mas a cota grátis está cheia agora. O app tenta de novo sozinho."
+        } catch (e: Exception) { Store.log(ctx, "ia: teste falhou ${e.message?.take(200)}"); "Não deu certo: ${e.message?.take(160)}" }
+    }
+
     fun agendar(ctx: Context, depois: Long = 0) {
         if (Prefs.chaveIA(ctx).isBlank()) return
         val pedido = OneTimeWorkRequestBuilder<Trabalho>()
@@ -124,16 +137,24 @@ object IA {
     }
 
     class Trabalho(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-        override suspend fun doWork(): Result {
+        override suspend fun doWork(): Result = try { rodar() } catch (e: Exception) {
+            Store.log(applicationContext, "ia: parou com erro ${e.javaClass.simpleName} ${e.message?.take(150)}"); Result.retry()
+        }
+
+        private suspend fun rodar(): Result {
             val ctx = applicationContext
             val chave = Prefs.chaveIA(ctx)
             if (chave.isBlank()) return Result.success()
             var feitas = 0
-            for (f in faltando(ctx)) {
+            val fila = faltando(ctx)
+            Store.log(ctx, "ia: comecou, ${fila.size} pra descrever")
+            for (f in fila) {
                 if (isStopped) break
                 try {
-                    aplicar(ctx, f, descrever(ctx, f, chave))
+                    val r = descrever(ctx, f, chave)
+                    aplicar(ctx, f, r)
                     feitas++
+                    if (feitas <= 3 || feitas % 25 == 0) Store.log(ctx, "ia: ${f.arquivo} ok, ${r.optJSONArray("palavras")?.length() ?: 0} palavras (${Prefs.modeloIA(ctx)})")
                     Prefs.marcarErroIA(ctx, "")
                 } catch (e: SemCota) {
                     // cota do minuto: espera e segue; cota do dia: volta daqui a umas horas
@@ -143,7 +164,7 @@ object IA {
                     Prefs.marcarErroIA(ctx, "A chave da IA não funcionou. Confira nos Ajustes.")
                     Store.log(ctx, "ia: chave recusada"); return Result.success()
                 } catch (e: Exception) {
-                    Store.log(ctx, "ia: ${f.arquivo} falhou ${e.message?.take(150)}")
+                    Store.log(ctx, "ia: ${f.arquivo} falhou ${e.javaClass.simpleName} ${e.message?.take(200)}")
                 }
                 delay(4_500)
             }
