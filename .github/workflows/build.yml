@@ -10,8 +10,12 @@ concurrency:
 env:
   VERSAO: ${{ github.run_number }}
 jobs:
+  # teste: duas versoes de depuracao, pro emulador. final: a que vai pro celular, assinada
   apk:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        tipo: [teste, final]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,28 +39,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - run: gradle assembleRelease assembleDebug
-      - run: mkdir saida && cp app/build/outputs/apk/debug/app-debug.apk saida/teste.apk
-      # a mesma versao com numero maior, pra testar a atualizacao sozinha no emulador
-      - run: VERSAO=$((VERSAO + 1)) gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste-nova.apk
+          cache-read-only: false
+      - run: mkdir saida
+      # a segunda tem o numero maior, pra testar a atualizacao sozinha
+      - if: matrix.tipo == 'teste'
+        run: |
+          gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste.apk
+          VERSAO=$((VERSAO + 1)) gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk saida/teste-nova.apk
       # a linhagem liga a chave nova a antiga, assim quem ja tem o app atualiza sem desinstalar
-      - name: assinar
+      - if: matrix.tipo == 'final'
         env:
           CHAVE: ${{ secrets.ASSINATURA_B64 }}
           SENHA: ${{ secrets.ASSINATURA_SENHA }}
         run: |
+          gradle assembleRelease
           echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/chave.jks"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$RUNNER_TEMP/chave.jks" --ks-pass env:SENHA --lineage app/linhagem.bin \
             --rotation-min-sdk-version 28 --min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
             --out saida/figurinhas.apk app/build/outputs/apk/release/app-release-unsigned.apk
           rm "$RUNNER_TEMP/chave.jks"
+          cp app/src/main/assets/vetores.bin saida/
       - run: ls -la saida
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: |
-            saida
-            app/src/main/assets/vetores.bin
+          name: apk-${{ matrix.tipo }}
+          path: saida
 
   # testa a atualizacao num emulador e tira print de cada tela, pra revisar sem precisar do celular
   telas:
@@ -71,8 +78,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: apk
-      - run: mv saida/*.apk . && pip install --quiet pillow && python3 tools/demo_dados.py demo.zip
+          pattern: apk-*
+          merge-multiple: true
+      - run: pip install --quiet pillow && python3 tools/demo_dados.py demo.zip
       # ultima versao com a chave antiga
       - run: curl -sSfL -o antiga.apk https://github.com/rfaelvitor/figurinhas-busca/releases/download/build-33/figurinhas.apk
       - name: kvm
@@ -110,6 +118,6 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Build ${{ github.run_number }}
           files: |
-            tudo/apk/saida/figurinhas.apk
-            tudo/apk/app/src/main/assets/vetores.bin
+            tudo/apk-final/figurinhas.apk
+            tudo/apk-final/vetores.bin
             tudo/telas.zip
