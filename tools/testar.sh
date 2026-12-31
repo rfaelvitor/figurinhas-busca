@@ -31,7 +31,7 @@ adb shell am start -S -W -n $A --es demo_instalar nova.apk; sleep 8
 adb shell input keyevent HOME
 for i in $(seq 1 40); do [ "$(versao)" = "$DE" ] || break; sleep 3; done
 [ "$(versao)" -gt "$DE" ]
-adb shell am start -W -n $A; sleep 4
+adb shell am start -W -n $A --es demo_tela Busca; sleep 2
 adb exec-out screencap -p > telas/00_atualizado.png
 adb shell pidof $P
 

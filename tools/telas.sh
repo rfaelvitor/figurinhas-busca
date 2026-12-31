@@ -33,11 +33,17 @@ abrir --es demo_tela IA; foto 17_ia 3
 abrir --es demo_tela Sugerir --es demo_texto nossa_que_dia_incrivel_no_trabalho_hoje_adorei_ficar_3_horas_em_reuniao; foto 18_responder 5
 abrir --es demo_tela Busca --es demo_sync copiando; foto 19_buscando 4
 abrir --es demo_tela Busca --es demo_sync esperando; foto 20_favorite 4
+# como fica no dia a dia, com tudo conectado
+abrir --ez demo_pronto true --es demo_tela Busca; foto 21_pronto 4
+abrir --ez demo_pronto true --es demo_tela Busca --es demo_q gato; foto 22_pronto_resultado 6
+abrir --ez demo_pronto true --es demo_tela Ajustes; foto 23_pronto_ajustes 3
+abrir --ez demo_pronto true --es demo_tela Busca --es demo_sync fim; foto 24_pronto_recado 2
+abrir --ez demo_pronto true --es demo_tela Busca --es demo_q festa --es demo_sync versao; foto 29_pronto_versao 3
 adb shell cmd uimode night yes
-abrir --es demo_tela Comecar; foto 21_escuro_comeco 2
-abrir --es demo_tela Busca; foto 22_escuro_busca 5
-abrir --es demo_tela Ajustes; foto 23_escuro_ajustes 4
-abrir --es demo_tela Conectar --es demo_sync codigo; foto 24_escuro_codigo 3
+abrir --es demo_tela Comecar; foto 25_escuro_comeco 2
+abrir --ez demo_pronto true --es demo_tela Busca; foto 26_escuro_busca 5
+abrir --ez demo_pronto true --es demo_tela Ajustes; foto 27_escuro_ajustes 4
+abrir --es demo_tela Conectar --es demo_sync codigo; foto 28_escuro_codigo 3
 adb shell cmd uimode night no
 timeout 20 adb shell run-as $P cat files/diag.log > telas/diag.txt
 timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt

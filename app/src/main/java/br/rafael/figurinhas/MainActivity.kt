@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     var demoPasso = 0
     var demoBusca = ""
     var demoTexto = ""
+    private var demoPronto = false
 
     private val pedirPacote = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val extras = r.data?.extras?.keySet()?.joinToString { k -> "$k=${r.data?.extras?.get(k)}" } ?: "-"
@@ -141,6 +142,8 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("demo_tela")?.let { t -> tela.value = Tela.valueOf(t) }
         demoPasso = intent.getIntExtra("demo_passo", 0)
         demoBusca = intent.getStringExtra("demo_q")?.replace('_', ' ') ?: ""
+        demoPronto = intent.getBooleanExtra("demo_pronto", false)
+        if (demoPronto) { Prefs.salvarNumero(this, "5500900000000"); Prefs.marcarConectado(this, true); Prefs.marcarSync(this) }
         demoTexto = intent.getStringExtra("demo_texto")?.replace('_', ' ') ?: ""
         when (intent.getStringExtra("demo_sync")) {
             "copiando" -> { Sync.manual = true; Sync.estado.value = Sync.Estado.Sincronizando; Sync.total.intValue = 48; Sync.feitas.intValue = 17 }
@@ -149,6 +152,7 @@ class MainActivity : ComponentActivity() {
             "numero" -> Sync.pedir(manual = true, conectar = "5500900000000")
             "sessao" -> { Prefs.salvarNumero(this, "5500900000000"); Prefs.marcarConectado(this, true); Sync.pedir(manual = false, espera = 15_000) }
             "fim" -> recado.value = Recado("3 favoritas novas")
+            "versao" -> recado.value = Recado("Atualizado pra versão ${Updater.versaoAtual(this)}")
             "erro" -> recado.value = Recado("Sem internet. Confira a conexão e tente de novo.", true, "De novo")
         }
     }
@@ -160,6 +164,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         pacotesOk.value = Prefs.pacoteNoWhatsApp(this, Store.PACK_EST) && Prefs.pacoteNoWhatsApp(this, Store.PACK_ANIM)
+        if (demoPronto) pacotesOk.value = true
         autoOk.value = AutoConfirma.ativo(this)
         if (autoOk.value) Prefs.marcarAutoLigou(this, true)
         autoCaiu.value = !autoOk.value && Prefs.autoJaLigou(this)
