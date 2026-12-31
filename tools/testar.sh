@@ -42,4 +42,5 @@ adb shell input keyevent SLEEP; sleep 18
 adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard
 adb shell run-as $P cat files/diag.log | grep fundo | tee telas/fundo.txt
 [ "$(grep -c 'visible' telas/fundo.txt)" -gt 4 ]
+trap - EXIT
 adb uninstall $P

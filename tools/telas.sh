@@ -9,11 +9,12 @@ adb shell run-as $P mkdir -p files
 adb push demo.zip /data/local/tmp/demo.zip
 adb shell run-as $P cp /data/local/tmp/demo.zip files/demo.zip
 adb shell settings put global window_animation_scale 0
+adb shell cmd locale set-app-locales $P --locales pt-BR
 foto() { sleep "$2"; timeout 30 adb exec-out screencap -p > "telas/$1.png"; }
 abrir() { timeout 40 adb shell am start -S -W -n $A "$@"; }
 
 abrir --es demo_tela Busca; foto 01_vazio 4
-abrir --es demo_tela Comecar --ei demo_passo 0; foto 02_comeco 4
+abrir --es demo_tela Comecar --ei demo_passo 0; foto 02_comeco 2
 abrir --es demo_tela Comecar --ei demo_passo 1; foto 03_comeco_favoritas 3
 abrir --es demo_tela Conectar; foto 04_numero 3
 abrir --es demo_tela Conectar --es demo_sync codigo; foto 05_codigo 3
@@ -33,13 +34,11 @@ abrir --es demo_tela Sugerir --es demo_texto nossa_que_dia_incrivel_no_trabalho_
 abrir --es demo_tela Busca --es demo_sync copiando; foto 19_buscando 4
 abrir --es demo_tela Busca --es demo_sync esperando; foto 20_favorite 4
 adb shell cmd uimode night yes
-abrir --es demo_tela Comecar; foto 21_escuro_comeco 4
+abrir --es demo_tela Comecar; foto 21_escuro_comeco 2
 abrir --es demo_tela Busca; foto 22_escuro_busca 5
 abrir --es demo_tela Ajustes; foto 23_escuro_ajustes 4
 abrir --es demo_tela Conectar --es demo_sync codigo; foto 24_escuro_codigo 3
 adb shell cmd uimode night no
-# numero que nao existe: vai ate a resposta do whatsapp web sem incomodar ninguem
-abrir --es demo_tela Conectar --es demo_sync numero; foto 25_numero_invalido 60
 timeout 20 adb shell run-as $P cat files/diag.log > telas/diag.txt
 timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt
 exit 0
