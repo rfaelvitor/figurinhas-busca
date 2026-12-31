@@ -1,58 +1,78 @@
-# figurinhas falsas pra testar as telas no emulador (sem nenhuma figurinha real)
-import io, json, sys, zipfile
-from PIL import Image, ImageDraw, ImageFont
+# figurinhas de mentira pra testar as telas no emulador. os desenhos sao os emojis 3d da microsoft (licenca mit)
+import io, json, sys, urllib.request, zipfile
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+DESENHOS = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
+FONTE = "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf"
+
+# desenho, legenda, o que a busca acha. a cada 4, uma animada
 itens = [
-    ("gato", "#F4A261", "", "gato laranja comendo pizza fome"),
-    ("cachorro", "#8D6E63", "BOM DIA", "cachorro sorrindo bom dia"),
-    ("pix", "#2A9D8F", "AGUARDANDO O PIX", "texto aguardando pix dinheiro"),
-    ("sono", "#6D597A", "SEGUNDOU", "pessoa dormindo cansado segunda feira trabalho"),
-    ("rindo", "#E9C46A", "KKKKKK", "emoji rindo risada"),
-    ("triste", "#457B9D", "", "gato triste chorando"),
-    ("bravo", "#E63946", "", "cachorro bravo raiva"),
-    ("danca", "#B5838D", "", "macaco dancando festa"),
-    ("nemligo", "#9C89B8", "NEM LIGO", "pato indiferente nem ligo"),
-    ("esqueleto", "#264653", "", "esqueleto dancando"),
-    ("cafe", "#7F5539", "", "gato tomando cafe manha"),
-    ("amor", "#F28482", "", "coracao amor carinho"),
-    ("sexta", "#3A86FF", "SEXTOU", "sexta feira comemorando festa"),
-    ("ironia", "#FF6B6B", "SEI...", "ironia debochado desconfiado"),
-    ("praia", "#00B4D8", "", "praia sol ferias"),
-    ("bolo", "#FFAFCC", "PARABENS", "bolo aniversario festa"),
-    ("chuva", "#5E7CE2", "", "chuva frio cama preguica"),
-    ("treino", "#43AA8B", "BORA", "academia treino musculo"),
-    ("susto", "#F9844A", "", "surpreso chocado espantado"),
-    ("joinha", "#90BE6D", "BLZ", "joinha ok positivo concordo"),
-    ("oculos", "#577590", "", "oculos escuros estiloso"),
-    ("fome", "#F8961E", "FOME", "comida lanche almoco pizza"),
-    ("noite", "#4D4C7D", "BOA NOITE", "boa noite dormir estrelas"),
-    ("tchau", "#BC6C25", "FUI", "tchau indo embora"),
+    ("Smiling cat with heart-eyes+Pizza", "", "gato comendo pizza fome"),
+    ("Dog face", "BOM DIA", "cachorro sorrindo bom dia"),
+    ("Money with wings", "AGUARDANDO|O PIX", "aguardando pix dinheiro"),
+    ("Weary cat", "SEGUNDOU", "gato cansado segunda feira trabalho"),
+    ("Rolling on the floor laughing", "KKKKKK", "rindo risada"),
+    ("Crying cat", "", "gato triste chorando"),
+    ("Pouting cat", "JÁ FALEI", "gato bravo raiva"),
+    ("Monkey", "", "macaco dancando festa"),
+    ("Duck", "NEM LIGO", "pato indiferente nem ligo"),
+    ("Skull", "MORRI", "caveira morri de rir"),
+    ("Hot beverage", "SÓ DEPOIS|DO CAFÉ", "cafe manha acordar"),
+    ("Smiling face with hearts", "", "amor carinho coracao"),
+    ("Partying face", "SEXTOU", "sexta feira comemorando festa"),
+    ("Face with raised eyebrow", "SEI...", "ironia debochado desconfiado"),
+    ("Beach with umbrella", "FUI", "praia sol ferias tchau"),
+    ("Birthday cake", "PARABÉNS", "bolo aniversario festa"),
+    ("Cold face", "TÔ CONGELANDO", "frio inverno chuva"),
+    ("Gorilla", "BORA TREINAR", "gorila academia treino musculo"),
+    ("Exploding head", "COMO ASSIM?", "surpreso chocado espantado"),
+    ("Frog", "É VERDADE", "sapo concordo ok joinha"),
+    ("Smiling face with sunglasses", "", "oculos escuros estiloso"),
+    ("Sloth", "JÁ VOU", "preguica devagar atrasado"),
+    ("Sleeping face", "BOA NOITE", "dormir sono boa noite"),
+    ("Ghost", "SUMI", "fantasma sumido tchau"),
 ]
-try:
-    fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
-except Exception:
-    fonte = ImageFont.load_default()
+
+def baixar(url): return io.BytesIO(urllib.request.urlopen(url.replace(" ", "%20")).read())
+fonte = baixar(FONTE).getvalue()
+
+def desenho(nome):
+    arq = nome.lower().replace(" ", "_") + "_3d.png"
+    return Image.open(baixar(f"{DESENHOS}{nome}/3D/{arq}")).convert("RGBA")
+
+def montar(nomes, texto, giro=0):
+    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    a, *outro = [desenho(n) for n in nomes.split("+")]
+    tam = 400 if texto else 450
+    a = a.resize((tam, tam), Image.LANCZOS).rotate(giro, Image.BICUBIC)
+    im.alpha_composite(a, ((512 - tam) // 2, 8 if texto else 30))
+    if outro: im.alpha_composite(outro[0].resize((230, 230), Image.LANCZOS), (270, 270))
+    # a borda branca das figurinhas de verdade
+    borda = im.getchannel("A").point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(1.5))
+    fundo = Image.new("RGBA", im.size, (255, 255, 255, 0)); fundo.putalpha(borda)
+    fundo.alpha_composite(im)
+    if texto:
+        linhas = texto.replace("|", "\n"); d = ImageDraw.Draw(fundo); t = 128
+        while True:
+            f = ImageFont.truetype(io.BytesIO(fonte), t)
+            cx = d.multiline_textbbox((256, 500), linhas, font=f, anchor="md", align="center", spacing=-22, stroke_width=9)
+            if cx[2] - cx[0] <= 500 and cx[3] - cx[1] <= 230: break
+            t -= 4
+        d.multiline_text((256, 500), linhas, font=f, fill="white", anchor="md", align="center", spacing=-22, stroke_width=9, stroke_fill="#111")
+    return fundo
 
 z = zipfile.ZipFile(sys.argv[1], "w")
 idx = []
-for n, (nome, cor, texto, tags) in enumerate(itens, 1):
-    anim = n % 4 == 0
-    def quadro(k):
-        im = Image.new("RGBA", (512, 512), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-        d.rounded_rectangle([40, 40 + k * 12, 472, 472 + k * 12], 90, fill=cor)
-        d.ellipse([170, 170, 215, 215], fill="white"); d.ellipse([297, 170, 342, 215], fill="white")
-        d.arc([170, 230, 342, 340], 20, 160, fill="white", width=14)
-        if texto:
-            d.multiline_text((256, 410), texto.replace(" O ", "\nO "), font=fonte, fill="white", anchor="mm", align="center")
-        return im
-    b = io.BytesIO()
+for n, (nomes, texto, tags) in enumerate(itens, 1):
+    b = io.BytesIO(); anim = n % 4 == 0
     if anim:
-        quadro(0).save(b, "WEBP", save_all=True, append_images=[quadro(1), quadro(2), quadro(1)], duration=150, loop=0)
+        q = [montar(nomes, texto, g) for g in (0, -9, 0, 9)]
+        q[0].save(b, "WEBP", save_all=True, append_images=q[1:], duration=160, loop=0, quality=70)
     else:
-        quadro(0).save(b, "WEBP", quality=80)
+        montar(nomes, texto).save(b, "WEBP", quality=80)
     arq = f"{n:03d}_{'a' if anim else 's'}.webp"
     z.writestr("stickers/" + arq, b.getvalue())
-    idx.append({"n": n, "arquivo": arq, "animada": anim, "texto": texto.lower(), "tags": tags})
+    idx.append({"n": n, "arquivo": arq, "animada": anim, "texto": texto.replace("|", " ").lower(), "tags": tags})
 z.writestr("indice.json", json.dumps({"versao": 1, "itens": idx}, ensure_ascii=False))
 z.close()
 print(len(idx), "figurinhas de teste")
