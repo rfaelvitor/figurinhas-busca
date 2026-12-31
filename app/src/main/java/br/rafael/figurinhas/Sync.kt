@@ -542,29 +542,44 @@ object Sync {
   async function esperar(fn, ms){ var t0 = Date.now(); while (Date.now() - t0 < ms){ var v = fn(); if (v) return v; await dormir(300); } return null; }
   var id = function(n){ return document.querySelector('[data-testid="' + n + '"]'); };
   var dentro = function(){ return document.querySelector('#pane-side'); };
+  var parou = function(onde){
+    var ids = Array.prototype.map.call(document.querySelectorAll('[data-testid]'), function(e){ return e.getAttribute('data-testid'); });
+    A.log('sem ' + onde + ' | ' + ids.slice(0, 15).join(' ') + ' | ' + document.body.innerText.slice(0, 160).replace(/\s+/g, ' '));
+    A.codigoFalhou('pagina');
+  };
   var link = await esperar(function(){ return dentro() || id('phone-number-input') || id('link_device_qr_phone_number_link') || id('link_device_qr_phone_number_shortcut_link'); }, 60000);
   if (dentro()) return;
-  if (!link) { A.codigoFalhou('pagina'); return; }
-  if (!id('phone-number-input')) link.click();
-  var campo = await esperar(function(){ return id('phone-number-input'); }, 10000);
-  if (!campo) { A.codigoFalhou('pagina'); return; }
+  if (!link) { parou('link'); return; }
+  // a pagina ignora o toque enquanto termina de carregar, entao insiste, trocando de link
+  var vez = 0, campo = null;
+  while (!campo && vez < 20) {
+    var alvo = id(vez++ % 2 ? 'link_device_qr_phone_number_shortcut_link' : 'link_device_qr_phone_number_link');
+    if (alvo) alvo.click();
+    campo = await esperar(function(){ return id('phone-number-input'); }, 1200);
+  }
+  if (!campo) { parou('campo'); return; }
   campo.focus();
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, '+' + NUM);
   campo.dispatchEvent(new Event('input', {bubbles: true}));
   await dormir(800);
   var tela = id('link-device-phone-number-entry-screen');
   var avancar = id('link-device-phone-number-entry-next-button') || Array.prototype.slice.call((tela || document).querySelectorAll('button:not([data-testid])')).pop();
-  if (!avancar) { A.codigoFalhou('pagina'); return; }
+  if (!avancar) { parou('botao'); return; }
+  var antes = tela ? tela.innerText : '';
   avancar.click();
   var ultimo = '', t0 = Date.now();
   while (!dentro()) {
     var c = document.querySelector('[data-link-code]');
     var novo = c ? c.getAttribute('data-link-code').replace(/[^A-Za-z0-9]/g, '') : '';
     if (novo && novo !== ultimo) { ultimo = novo; A.codigo(novo); }
-    var erro = id('link-device-phone-number-entry-screen-error');
-    if (!ultimo && erro && erro.textContent.trim()) { A.codigoFalhou(erro.textContent.trim()); return; }
     if (id('link_device_phone_number_rate_limit_qr_button')) { A.codigoFalhou('limite'); return; }
-    if (!ultimo && Date.now() - t0 > 45000) { A.codigoFalhou('pagina'); return; }
+    // continua na tela do numero e apareceu um texto a mais: e o motivo da recusa
+    var agora = tela && tela.isConnected ? tela.innerText : '';
+    if (!ultimo && agora.length > antes.length && Date.now() - t0 > 2000) {
+      var linhas = antes.split('\n'), motivo = agora.split('\n').filter(function(l){ return linhas.indexOf(l) < 0; }).join(' ').trim();
+      A.codigoFalhou(/again|later|many|tarde|novamente|tentativas/i.test(motivo) ? 'limite' : motivo); return;
+    }
+    if (!ultimo && Date.now() - t0 > 45000) { parou('resposta'); return; }
     var velho = id('link_device_phone_code_expired_refresh_button');
     if (velho) velho.click();
     await dormir(700);

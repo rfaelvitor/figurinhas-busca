@@ -117,7 +117,10 @@ fun Conectar(a: MainActivity) {
                     }
                 }
                 when (e) {
-                    0 -> BotaoCheio("Continuar", ligado = valido, tocar = mandar)
+                    0 -> {
+                        BotaoCheio("Continuar", ligado = valido, tocar = mandar)
+                        if (st == Sync.Estado.Erro && valido) TextButton(onClick = { pagina = true; mandar() }, Modifier.align(Alignment.CenterHorizontally)) { Text("Conectar pela página do WhatsApp Web") }
+                    }
                     1 -> TextButton(onClick = { pagina = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Conectar pela página do WhatsApp Web") }
                     2 -> BotaoCheio("Abrir o WhatsApp") { a.abrirWhatsAppSo() }
                     else -> BotaoCheio("Continuar") { sair() }
