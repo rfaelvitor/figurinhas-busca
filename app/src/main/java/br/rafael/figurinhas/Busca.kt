@@ -28,11 +28,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +88,7 @@ fun Busca(a: MainActivity) {
                             if (a.maisUsadas.value.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                                 Column {
                                     Secao("Mais usadas", Modifier.padding(6.dp, 8.dp, 6.dp, 4.dp))
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    LazyRow(Modifier.ateABorda(14.dp), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         items(a.maisUsadas.value, key = { it.n }) { f -> Bloco(f, Modifier, { a.enviar("", listOf(f), f) }, { detalhe = it }, 84.dp) }
                                     }
                                 }
@@ -121,6 +123,13 @@ fun Busca(a: MainActivity) {
     detalhe?.let { f ->
         Detalhe(f, { detalhe = null }, { detalhe = null; q = it }) { detalhe = null; a.enviar(q, if (q.isBlank()) listOf(f) else res, f) }
     }
+}
+
+// a fileira passa por cima da margem da grade e rola ate a borda da tela
+private fun Modifier.ateABorda(margem: Dp) = layout { item, c ->
+    val m = margem.roundToPx()
+    val p = item.measure(c.copy(minWidth = c.maxWidth + 2 * m, maxWidth = c.maxWidth + 2 * m))
+    layout(c.maxWidth, p.height) { p.place(-m, 0) }
 }
 
 @Composable
