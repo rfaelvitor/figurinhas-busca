@@ -8,11 +8,20 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 // confirma o "Update" do pacote que o whatsapp mostra quando o app reenvia o pacote
-// so age nos segundos logo depois que o proprio app pediu
+// so toca nos segundos logo depois que o proprio app pediu. tambem percebe quando a pessoa favorita uma figurinha
 class AutoConfirma : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e?.packageName != "com.whatsapp") return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            val t = (e.text.joinToString(" ") + " " + (e.contentDescription ?: "")).trim()
+            // favoritou ou desfavoritou: busca a novidade daqui a pouco, com o whatsapp ja avisado
+            if (FAVORITOU.containsMatchIn(t) && Prefs.conectado(this)) {
+                Store.log(this, "favorita: tocou em \"${t.take(40)}\"")
+                Sync.pedir(manual = false, espera = 20_000)
+            }
+            return
+        }
         if (System.currentTimeMillis() - pedidoEm > 12_000) return
         val raiz = rootInActiveWindow ?: return
         for (t in TEXTOS) {
@@ -33,6 +42,7 @@ class AutoConfirma : AccessibilityService() {
 
     companion object {
         @Volatile var pedidoEm = 0L
+        private val FAVORITOU = Regex("(add|remove|adicionar|remover|tirar).{0,12}favorit", RegexOption.IGNORE_CASE)
         private val TEXTOS = listOf("Update", "Atualizar", "Actualizar", "Add", "Adicionar", "Agregar", "Add to WhatsApp", "Adicionar ao WhatsApp")
 
         fun ativo(ctx: Context): Boolean {
