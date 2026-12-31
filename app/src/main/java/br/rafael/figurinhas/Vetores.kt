@@ -71,7 +71,8 @@ object Vetores {
     }
 
     @Synchronized fun vetorFig(f: Fig): FloatArray? =
-        cacheFig.getOrPut(f.arquivo) { vetorTexto(f.nt + " " + f.ng) }
+        // as palavras vem da mais importante pra menos: o sentido usa so o comeco, a busca por palavra usa todas
+        cacheFig.getOrPut(f.arquivo) { vetorTexto(f.nt + " " + f.ng.split(" ").take(30).joinToString(" ")) }
 
     fun cos(a: FloatArray, b: FloatArray): Float { var s = 0f; for (j in a.indices) s += a[j] * b[j]; return s }
 

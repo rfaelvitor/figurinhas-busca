@@ -54,4 +54,12 @@ object Prefs {
             c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow("result")) == 1
         } ?: false
     } catch (e: Exception) { false }
+
+    // chave do gemini (google ai studio) pra descrever as figurinhas
+    fun chaveIA(ctx: Context) = sp(ctx).getString("chave_ia", "")!!
+    fun salvarChaveIA(ctx: Context, k: String) = sp(ctx).edit().putString("chave_ia", k.trim()).apply()
+    fun modeloIA(ctx: Context) = sp(ctx).getString("modelo_ia", "")!!
+    fun salvarModeloIA(ctx: Context, m: String) = sp(ctx).edit().putString("modelo_ia", m).apply()
+    fun erroIA(ctx: Context) = sp(ctx).getString("erro_ia", "")!!
+    fun marcarErroIA(ctx: Context, e: String) = sp(ctx).edit().putString("erro_ia", e).apply()
 }

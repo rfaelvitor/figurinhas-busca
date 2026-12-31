@@ -54,5 +54,6 @@ dependencies {
     // leitura de texto e do conteudo das figurinhas novas, no proprio celular
     // versao pelo Google Play Services: o modelo baixa sozinho e o app fica leve
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
 }

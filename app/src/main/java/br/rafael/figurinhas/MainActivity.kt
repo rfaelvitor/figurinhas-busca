@@ -94,9 +94,11 @@ class MainActivity : ComponentActivity() {
             if (sync.manual || erro || mudou) resultadoSync.value = sync.mensagem.value.ifBlank { if (erro) "A sincronização parou." else "Favoritas em dia." } to erro
             sync.manual = false
             pedirTranscricao()
+            IA.agendar(this)
         }
         conectado.value = Prefs.conectado(this) || conectadoDemo
         lixeira.intValue = Store.naLixeira(this)
+        lerIA()
         total.intValue = Store.figs(this).size
         recentes.value = Prefs.recentes(this)
         sugestoes.value = Store.INTENCOES.keys.toList()
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
         pacotesOk.value = Prefs.pacoteNoWhatsApp(this, Store.PACK_EST) && Prefs.pacoteNoWhatsApp(this, Store.PACK_ANIM)
         autoOk.value = AutoConfirma.ativo(this)
         atualizarListas()
+        IA.agendar(this)
         // sincroniza sozinho se faz mais de 6 horas, sem atrapalhar a busca
         if (conectado.value && tela.value == Tela.Busca && !sync.rodando() &&
             System.currentTimeMillis() - Prefs.ultimaSync(this) > 6 * 3600_000L) { sync.manual = false; sync.sincronizar() }
@@ -294,6 +297,7 @@ class MainActivity : ComponentActivity() {
         }
         Store.log(this, "importou: ${novas.size} do arquivo, ${faltam.size} mantidas")
         Store.gerarIcones(this)
+        IA.agendar(this)
         Store.preencherPacotes(this, Store.figs(this))
     }
 
@@ -325,6 +329,25 @@ class MainActivity : ComponentActivity() {
     }
 
     val lixeira = mutableIntStateOf(0)
+
+    // progresso das descricoes por ia; a busca refaz quando muda
+    val iaFeitas = mutableIntStateOf(0)
+    val iaErro = mutableStateOf("")
+    val temChaveIA = mutableStateOf(false)
+    fun lerIA() {
+        val n = Store.figs(this).count { IA.feita(this, it) }
+        if (n != iaFeitas.intValue) { iaFeitas.intValue = n; Store.limparCache() }
+        iaErro.value = Prefs.erroIA(this)
+        temChaveIA.value = Prefs.chaveIA(this).isNotBlank()
+    }
+    fun salvarChaveIA(k: String) {
+        Prefs.salvarChaveIA(this, k); Prefs.marcarErroIA(this, "")
+        lerIA(); IA.agendar(this)
+    }
+    fun refazerIA() {
+        IA.pasta(this).listFiles()?.forEach { it.delete() }
+        lerIA(); IA.agendar(this)
+    }
     fun restaurarRemovidas() {
         io.execute {
             val n = Store.restaurarLixeira(this)

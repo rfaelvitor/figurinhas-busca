@@ -529,7 +529,9 @@ private fun Busca(a: MainActivity) {
 
     // na primeira busca depois de abrir, a ia ainda pode estar carregando: nao mostra "nada" antes da hora
     var buscou by remember { mutableStateOf("") }
-    LaunchedEffect(q, a.total.intValue) {
+    // enquanto a ia descreve em segundo plano, a busca vai ficando melhor sozinha
+    LaunchedEffect(Unit) { while (true) { delay(8000); a.lerIA() } }
+    LaunchedEffect(q, a.total.intValue, a.iaFeitas.intValue) {
         delay(60)
         res = withContext(Dispatchers.Default) { a.buscar(q) }
         buscou = q

@@ -58,6 +58,10 @@ object Store {
 
     fun limparCache() { cache = null; Vetores.limpar() }
 
+    @Synchronized fun atualizar(ctx: Context, arquivo: String, mudar: (Fig) -> Fig) {
+        salvarIndice(ctx, figs(ctx).map { if (it.arquivo == arquivo) mudar(it) else it })
+    }
+
     // figurinhas com som: o whatsapp ainda nao deixa outro app mandar o audio junto,
     // entao guardamos quais sao, o audio (quando o whatsapp web entrega) e o que e falado nele
     @Volatile private var sons: MutableSet<String>? = null
