@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
             "esperando" -> { Sync.manual = true; Sync.estado.value = Sync.Estado.Sincronizando; Sync.esperandoFavoritar.value = true }
             "codigo" -> { Sync.estado.value = Sync.Estado.Conectando; Sync.codigo.value = "ABCD1234" }
             "numero" -> Sync.pedir(manual = true, conectar = "5500900000000")
+            "sessao" -> { Prefs.salvarNumero(this, "5500900000000"); Prefs.marcarConectado(this, true); Sync.pedir(manual = false, espera = 15_000) }
             "fim" -> recado.value = Recado("3 favoritas novas")
             "erro" -> recado.value = Recado("Sem internet. Confira a conexão e tente de novo.", true, "De novo")
         }
