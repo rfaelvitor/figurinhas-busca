@@ -32,5 +32,12 @@ for i in $(seq 1 40); do [ "$(versao)" = "$DE" ] || break; sleep 3; done
 adb shell am start -W -n $A; sleep 4
 adb exec-out screencap -p > telas/00_atualizado.png
 adb shell pidof $P
+
+# o whatsapp web roda numa tela virtual: ela tem que continuar viva com o app fechado
+adb shell am start -S -W -n $A --ez demo_fundo true; sleep 9
+adb shell input keyevent HOME; sleep 14
+adb shell input keyevent SLEEP; sleep 18
+adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard
+adb shell run-as $P cat files/diag.log | grep fundo | tee telas/fundo.txt
+[ "$(grep -c 'visible' telas/fundo.txt)" -gt 4 ]
 adb uninstall $P
-echo "atualizacao ok: $DE -> nova" > telas/testes.txt

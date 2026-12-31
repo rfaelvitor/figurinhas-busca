@@ -15,6 +15,18 @@ itens = [
     ("esqueleto", "#264653", "", "esqueleto dancando"),
     ("cafe", "#7F5539", "", "gato tomando cafe manha"),
     ("amor", "#F28482", "", "coracao amor carinho"),
+    ("sexta", "#3A86FF", "SEXTOU", "sexta feira comemorando festa"),
+    ("ironia", "#FF6B6B", "SEI...", "ironia debochado desconfiado"),
+    ("praia", "#00B4D8", "", "praia sol ferias"),
+    ("bolo", "#FFAFCC", "PARABENS", "bolo aniversario festa"),
+    ("chuva", "#5E7CE2", "", "chuva frio cama preguica"),
+    ("treino", "#43AA8B", "BORA", "academia treino musculo"),
+    ("susto", "#F9844A", "", "surpreso chocado espantado"),
+    ("joinha", "#90BE6D", "BLZ", "joinha ok positivo concordo"),
+    ("oculos", "#577590", "", "oculos escuros estiloso"),
+    ("fome", "#F8961E", "FOME", "comida lanche almoco pizza"),
+    ("noite", "#4D4C7D", "BOA NOITE", "boa noite dormir estrelas"),
+    ("tchau", "#BC6C25", "FUI", "tchau indo embora"),
 ]
 try:
     fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)

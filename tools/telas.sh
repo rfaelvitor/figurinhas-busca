@@ -12,28 +12,34 @@ adb shell settings put global window_animation_scale 0
 foto() { sleep "$2"; timeout 30 adb exec-out screencap -p > "telas/$1.png"; }
 abrir() { timeout 40 adb shell am start -S -W -n $A "$@"; }
 
-abrir --es demo_importar demo.zip --es demo_tela configurar --ei demo_passo 0; foto 01_ola 4
-for p in 1 2 3 4; do abrir --es demo_tela configurar --ei demo_passo $p; foto 0$((p+1))_passo$p 3; done
-abrir --es demo_tela busca --es demo_recentes bom_dia,pix,gato; foto 06_busca_inicio 4
-abrir --es demo_tela busca --es demo_q gato_comendo; foto 07_busca_gato_comendo 8
-abrir --es demo_tela busca --es demo_q to_cansado; foto 08_busca_cansado 4
-abrir --es demo_tela busca --es demo_q xyzqw; foto 09_sem_resultado 4
-abrir --es demo_tela busca --ez demo_ajustes true; foto 10_ajustes 4
-timeout 10 adb shell input swipe 540 1900 540 600 300; foto 10b_ajustes_rolado 2
+abrir --es demo_tela Busca; foto 01_vazio 4
+abrir --es demo_tela Comecar --ei demo_passo 0; foto 02_comeco 4
+abrir --es demo_tela Comecar --ei demo_passo 1; foto 03_comeco_favoritas 3
+abrir --es demo_tela Conectar; foto 04_numero 3
+abrir --es demo_tela Conectar --es demo_sync codigo; foto 05_codigo 3
+abrir --es demo_importar demo.zip --es demo_usadas 003_s.webp,007_s.webp,001_s.webp,010_s.webp,014_s.webp --es demo_tela Comecar --ei demo_passo 2; foto 06_comeco_pacotes 4
+abrir --es demo_tela Comecar --ei demo_passo 3; foto 07_comeco_automatico 3
+abrir --es demo_tela Busca --es demo_recentes bom_dia,pix; foto 08_busca 5
+timeout 10 adb shell input swipe 540 1100 540 700 300; foto 09_busca_rolada 3
+abrir --es demo_tela Busca --es demo_q gato_comendo; foto 10_resultado 8
+abrir --es demo_tela Busca --es demo_q xyzqw; foto 11_nada 4
+abrir --es demo_tela Busca --es demo_sync fim; foto 12_recado 2
+abrir --es demo_tela Busca --es demo_sync erro; foto 13_erro 2
+abrir --es demo_tela Ajustes; foto 14_ajustes 4
+timeout 10 adb shell input swipe 540 1900 540 500 300; foto 15_ajustes_meio 2
+timeout 10 adb shell input swipe 540 1900 540 300 300; foto 16_ajustes_fim 2
+abrir --es demo_tela IA; foto 17_ia 3
+abrir --es demo_tela Sugerir --es demo_texto nossa_que_dia_incrivel_no_trabalho_hoje_adorei_ficar_3_horas_em_reuniao; foto 18_responder 5
+abrir --es demo_tela Busca --es demo_sync copiando; foto 19_buscando 4
+abrir --es demo_tela Busca --es demo_sync esperando; foto 20_favorite 4
 adb shell cmd uimode night yes
-abrir --es demo_tela configurar --ei demo_passo 0; foto 11_ola_escuro 4
-abrir --es demo_tela busca --es demo_q dinheiro; foto 12_busca_escuro 8
+abrir --es demo_tela Comecar; foto 21_escuro_comeco 4
+abrir --es demo_tela Busca; foto 22_escuro_busca 5
+abrir --es demo_tela Ajustes; foto 23_escuro_ajustes 4
+abrir --es demo_tela Conectar --es demo_sync codigo; foto 24_escuro_codigo 3
 adb shell cmd uimode night no
-abrir --es demo_tela busca --es demo_sync copiando; foto 16_sync_copiando 4
-abrir --es demo_tela busca --es demo_sync esperando; foto 17_sync_esperando 4
-abrir --es demo_tela busca --es demo_sync fim; foto 18_sync_fim 2
-abrir --es demo_tela sugerir --es demo_texto nossa_que_dia_incrivel_no_trabalho_hoje_adorei_ficar_3_horas_em_reuniao; foto 13_sugerir 5
-timeout 20 adb shell run-as br.rafael.figurinhas cat files/diag.log > telas/diag.txt || true
-timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt || true
-timeout 20 adb shell run-as br.rafael.figurinhas cat files/diag.log > telas/diag.txt || true
-timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt || true
-# o emulador do CI costuma cair nessa tela (dialogo com figurinha animada), por isso fica por ultimo
-abrir --es demo_tela busca --ez demo_som true; foto 19_figurinha_com_som 4
-abrir --es demo_tela conectar; foto 14_conectar 12; foto 15_conectar_depois 15
-timeout 20 adb shell run-as br.rafael.figurinhas cat files/diag.log > telas/diag.txt || true
-timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt || true
+# numero que nao existe: vai ate a resposta do whatsapp web sem incomodar ninguem
+abrir --es demo_tela Conectar --es demo_sync numero; foto 25_numero_invalido 60
+timeout 20 adb shell run-as $P cat files/diag.log > telas/diag.txt
+timeout 20 adb logcat -d -s AndroidRuntime:E > telas/erros.txt
+exit 0
