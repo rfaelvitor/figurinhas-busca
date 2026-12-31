@@ -17,6 +17,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,7 @@ object IA {
     fun pasta(ctx: Context) = File(ctx.filesDir, "ia").apply { mkdirs() }
     private fun arq(ctx: Context, f: Fig) = File(pasta(ctx), f.arquivo + ".json")
     fun feita(ctx: Context, f: Fig) = arq(ctx, f).exists()
+    fun lida(ctx: Context, f: Fig): JSONObject? = arq(ctx, f).takeIf { it.exists() }?.let { JSONObject(it.readText()) }
     fun faltando(ctx: Context) = Store.figs(ctx).filter { !feita(ctx, it) }
 
     // primeiro quadro, 384px, fundo branco (transparencia confunde a leitura)
@@ -114,17 +116,18 @@ object IA {
         Store.atualizar(ctx, f.arquivo) { it.copy(texto = texto, tags = novas.joinToString(" ")) }
     }
 
-    // testa a chave com uma figurinha e devolve uma frase pra mostrar
-    fun testar(ctx: Context, chave: String): String {
-        val f = faltando(ctx).firstOrNull() ?: Store.figs(ctx).firstOrNull() ?: return "Sem figurinhas pra testar."
+    // testa a chave com uma figurinha e devolve se deu certo e uma frase pra mostrar
+    fun testar(ctx: Context, chave: String): Pair<Boolean, String> {
+        val f = faltando(ctx).firstOrNull() ?: Store.figs(ctx).firstOrNull() ?: return true to "Chave guardada. As figurinhas são descritas assim que chegarem."
         return try {
             val r = descrever(ctx, f, chave)
             aplicar(ctx, f, r)
             Store.log(ctx, "ia: teste ok com ${Prefs.modeloIA(ctx)}")
-            "A IA funcionou. Primeira figurinha: \"${r.optString("descricao")}\". As outras vão sendo descritas em segundo plano."
-        } catch (e: ChaveRuim) { "O Google recusou essa chave. Confira se copiou ela inteira."
-        } catch (e: SemCota) { "A chave funciona, mas a cota grátis está cheia agora. O app tenta de novo sozinho."
-        } catch (e: Exception) { Store.log(ctx, "ia: teste falhou ${e.message?.take(200)}"); "Não deu certo: ${e.message?.take(160)}" }
+            true to "Funcionou. A primeira que ela viu: \"${r.optString("descricao")}\". As outras vão sendo descritas com o app fechado."
+        } catch (e: ChaveRuim) { false to "O Google recusou essa chave. Confira se copiou ela inteira."
+        } catch (e: SemCota) { true to "A chave funciona, mas a cota grátis de agora acabou. O app continua sozinho mais tarde."
+        } catch (e: IOException) { false to "Sem internet. Confira a conexão e tente de novo."
+        } catch (e: Exception) { Store.log(ctx, "ia: teste falhou ${e.message?.take(200)}"); false to "O Google não respondeu direito. Tente de novo daqui a pouco." }
     }
 
     fun agendar(ctx: Context, depois: Long = 0) {
@@ -158,11 +161,18 @@ object IA {
                     Prefs.marcarErroIA(ctx, "")
                 } catch (e: SemCota) {
                     // cota do minuto: espera e segue; cota do dia: volta daqui a umas horas
-                    if (e.amanha) { Store.log(ctx, "ia: cota do dia acabou, $feitas feitas agora"); agendar(ctx, 3 * 3600_000L); return Result.success() }
+                    if (e.amanha) {
+                        Store.log(ctx, "ia: cota do dia acabou, $feitas feitas agora")
+                        Prefs.marcarErroIA(ctx, "A cota grátis de hoje acabou. Continua sozinha amanhã")
+                        agendar(ctx, 3 * 3600_000L); return Result.success()
+                    }
                     delay(65_000); continue
                 } catch (e: ChaveRuim) {
-                    Prefs.marcarErroIA(ctx, "A chave da IA não funcionou. Confira nos Ajustes.")
+                    Prefs.marcarErroIA(ctx, "O Google recusou a chave. Toque pra colar outra")
                     Store.log(ctx, "ia: chave recusada"); return Result.success()
+                } catch (e: IOException) {
+                    // caiu a internet: o android chama de novo quando ela voltar
+                    Store.log(ctx, "ia: sem internet, $feitas feitas"); return Result.retry()
                 } catch (e: Exception) {
                     Store.log(ctx, "ia: ${f.arquivo} falhou ${e.javaClass.simpleName} ${e.message?.take(200)}")
                 }
